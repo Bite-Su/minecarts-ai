@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Viewer } from 'prismarine-viewer/viewer/lib/viewer.js';
 import { getVersion, supportedVersions } from 'prismarine-viewer/viewer/lib/version.js';
 import { Vec3 } from 'vec3';
+import { createRtsCamera } from './rts_camera.js';
 
 // Prismarine's entity models expect THREE to be available globally.
 globalThis.THREE = THREE;
@@ -18,14 +19,16 @@ export function createWorldView(box, ready, fail) {
         throw error;
     }
     box.append(canvas);
+    const rts = createRtsCamera(viewer, box);
     const worker = viewer.world.workers[0];
     const fps = document.createElement('span');
     fps.className = 'view-fps';
-    box.append(fps);
+    box.parentElement.querySelector('.view-ctl').prepend(fps);
     let animation;
     let started = false;
     let hasGeometry = false;
     let last = performance.now();
+    let previousFrame = last;
     let frames = 0;
 
     function resize() {
@@ -34,6 +37,7 @@ export function createWorldView(box, ready, fail) {
         renderer.setSize(width, height, false);
         viewer.camera.aspect = width / height;
         viewer.camera.updateProjectionMatrix();
+        rts.resize(width, height);
     }
     const observer = new ResizeObserver(resize);
     observer.observe(box);
@@ -45,7 +49,9 @@ export function createWorldView(box, ready, fail) {
     function render(now) {
         try {
             viewer.update();
-            renderer.render(viewer.scene, viewer.camera);
+            const seconds = Math.min(0.1, (now - previousFrame) / 1000);
+            previousFrame = now;
+            renderer.render(viewer.scene, rts.update(seconds));
             if (!started && hasGeometry && viewer.world.material.map?.image) {
                 started = true;
                 ready();
@@ -68,6 +74,7 @@ export function createWorldView(box, ready, fail) {
         receive(event, data) {
             switch (event) {
                 case 'version': {
+                    rts.reset();
                     // Chunk IDs must be decoded with the server version, even if
                     // the closest available texture atlas is from an older patch.
                     const assets = getVersion(data) ?? supportedVersions.at(-1);
@@ -89,6 +96,7 @@ export function createWorldView(box, ready, fail) {
         },
         close() {
             cancelAnimationFrame(animation);
+            rts.close();
             observer.disconnect();
             canvas.removeEventListener('webglcontextlost', fail);
             worker.removeEventListener('error', fail);

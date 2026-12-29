@@ -241,13 +241,84 @@
         /* the view is never taller than the window less the page's and the card's top rows and a strip of the controls
            under it. The stage is made narrower for that, not the view shorter, so the picture keeps its shape and what
            is drawn over it stays on it */
-        .stage.with-view { --view-room: 240px; align-self: flex-start; width: 100%; user-select: none; -webkit-user-select: none; max-width: max(240px, calc((100vh - var(--view-room)) * 800 / 512)); }
+        .stage.with-view { --view-room: 240px; container-type: inline-size; align-self: flex-start; width: 100%; user-select: none; -webkit-user-select: none; max-width: max(240px, calc((100vh - var(--view-room)) * 800 / 512)); }
         .agent.full .stage.with-view { --view-room: 120px; }
         .view { position: relative; aspect-ratio: 800 / 512; background: #0c0d0e; border-radius: 6px; overflow: hidden; }
         .view[hidden] { display: none; }
         .view canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
         .view:has(canvas) img { display: none; }
-        .view-fps { position: absolute; top: 14px; right: 94px; font-size: 11px; color: white; text-shadow: 0 1px 3px black; }
+        .view-fps { font-size: 11px; font-variant-numeric: tabular-nums; color: white; text-shadow: 0 1px 3px black; }
+        .stage:not(.with-view) .view-fps { display: none; }
+        .camera-switch, .rts-label, .rts-toolbar { display: none; }
+        .stage.with-view:has(canvas) .camera-switch {
+            display: flex;
+            padding: 3px;
+            gap: 2px;
+            background: rgba(12, 16, 20, 0.78);
+            border-radius: 7px;
+        }
+        .camera-switch button, .rts-toolbar button {
+            color: #fff;
+            border: 0;
+            background: none;
+            padding: 4px 9px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 4px;
+        }
+        .camera-switch button[aria-pressed="true"] { background: var(--green-dark); }
+        .view.rts canvas { pointer-events: auto; cursor: grab; touch-action: none; }
+        .view.rts canvas:active { cursor: grabbing; }
+        .view.rts canvas:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+        .view.rts .rts-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            position: absolute;
+            left: 0;
+            top: 0;
+            margin-top: -5px;
+            padding: 2px 7px;
+            background: rgba(10, 21, 23, 0.87);
+            color: #acffdc;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            pointer-events: none;
+        }
+        .rts-label::before {
+            content: "";
+            width: 11px;
+            height: 12px;
+            background: #64ffbc;
+            clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+            transform: rotate(var(--heading));
+        }
+        .view.rts .rts-toolbar {
+            display: flex;
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            align-items: center;
+            gap: 14px;
+            padding: 4px;
+            background: rgba(12, 16, 20, 0.8);
+            border-radius: 7px;
+            font-size: 12px;
+            white-space: nowrap;
+            color: #eee;
+        }
+        .rts-toolbar span:first-child { margin-left: 7px; }
+        .rts-toolbar kbd { font: 600 11px system-ui; color: white; margin-right: 4px; }
+        .rts-toolbar button { background: rgba(255, 255, 255, 0.14); }
+        .rts-toolbar button.following { color: #acffdc; }
+        @container (max-width: 790px) {
+            .view.rts .rts-toolbar { bottom: 34px; }
+        }
+        @container (max-width: 540px) {
+            .rts-toolbar span, .view-fps { display: none; }
+        }
         .view img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; pointer-events: none; }
         .hud { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
         .vitals { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; } /* health left, food right, as in game */
@@ -275,6 +346,11 @@
             max-width: calc(100% - 50px);
         }
         .stage.with-view .facts dt { color: #d0d3d8; }
+        @container (max-width: 400px) {
+            .stage.with-view .facts { margin-top: 35px; font-size: 11px; }
+            .stage.with-view .facts dt { display: none; }
+            .stage.with-view .facts dd { grid-column: 1; }
+        }
         .stage.with-view .icons { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
         .stage.with-view .view-ctl { top: 8px; right: 8px; bottom: auto; }
         /* full view: under its top row the card is only its view, with what is drawn over it. it needs the view to be showing */
@@ -975,6 +1051,8 @@
             document.querySelector(`[data-agent="${CSS.escape(n)}"]`)?.classList.toggle('full', fullView[n]);
             const btn = agentEl(n, 'fullBtn');
             if (btn) { btn.innerHTML = fullView[n] ? ICON.shrink : ICON.expand; btn.title = fullView[n] ? 'Leave full view' : 'Full view'; }
+            // Keep the bottom camera controls above the sticky session bar.
+            if (fullView[n]) agentEl(n, 'view')?.scrollIntoView({ block: 'center', inline: 'nearest' });
         }
 
         // cards the user has minimized, kept in this browser
@@ -1029,7 +1107,16 @@
                     </div>
                     <div class="agent-body">
                         <div class="stage" data-part="body">
-                            <div class="view" data-part="view" hidden><img alt="${n}'s view" data-part="viewImg"></div>
+                            <div class="view" data-part="view" hidden>
+                                <img alt="${n}'s view" data-part="viewImg">
+                                <span class="rts-label">${n}</span>
+                                <div class="rts-toolbar">
+                                    <span><kbd>WASD</kbd> Pan</span>
+                                    <span><kbd>Q / E</kbd> Rotate</span>
+                                    <span><kbd>Wheel</kbd> Zoom</span>
+                                    <button type="button" title="Center on ${n} and follow (Space)"><kbd>Space</kbd> <b>Follow</b></button>
+                                </div>
+                            </div>
                             <div class="hud">
                                 <div class="vitals">
                                     <div class="icons" data-part="health"></div>
@@ -1044,6 +1131,10 @@
                             </div>
                             <div class="view-ctl">
                                 <span class="pill warn" data-part="viewStatus" hidden></span>
+                                <div class="camera-switch" role="group" aria-label="${n} camera">
+                                    <button type="button" data-camera="fpv" aria-pressed="true" title="First-person view">FPV</button>
+                                    <button type="button" data-camera="rts" aria-pressed="false" title="Overhead view · Drag to pan, wheel to zoom, Q/E to rotate, Space to follow">RTS</button>
+                                </div>
                                 <button class="quiet icon view-eye full-btn" data-part="fullBtn" title="${full ? 'Leave full view' : 'Full view'}" onclick='toggleFull(${q})'>${full ? ICON.shrink : ICON.expand}</button>
                                 <button class="quiet icon view-eye" data-part="eyeBtn" ${disabled} onclick='toggleView(${q})'></button>
                             </div>
