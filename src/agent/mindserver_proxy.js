@@ -1,3 +1,4 @@
+import { attachWorldStream } from './vision/world_stream.js';
 import { io } from 'socket.io-client';
 import { setSettings } from './settings.js';
 import { getFullState } from './library/full_state.js';
@@ -116,6 +117,8 @@ class MindServerProxy {
             modes.setOn(mode_name, !!on);
             callback?.({ modes: modes.getList() });
         });
+
+        attachWorldStream(this.socket, () => this.agent?.bot);
 
         this.socket.on('get-view-frame', async (callback) => {
             try {

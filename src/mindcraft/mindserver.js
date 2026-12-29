@@ -1,3 +1,4 @@
+import { attachViewer, serveViewer, wantsJpeg } from './viewer_bridge.js';
 import { Server } from 'socket.io';
 import express from 'express';
 import http from 'http';
@@ -201,6 +202,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
     // Serve static files
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     app.use(express.static(path.join(__dirname, 'public')));
+    serveViewer(app);
 
     // Texture proxy: resolve item/block textures using minecraft-assets with version fallback
     app.get('/assets/item/:agent/:name.png', async (req, res) => {
@@ -283,6 +285,7 @@ export function createMindServer(host_public = false, port = 8080, options = {})
     // Socket.io connection handling
     io.on('connection', (socket) => {
         let curAgentName = null;
+        attachViewer(socket, agent_connections, agent_listeners, () => curAgentName);
         console.log('Client connected');
 
         agentsStatusUpdate(socket);
@@ -659,8 +662,9 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             catch (err) { callback?.({ error: err.message }); }
         });
 
-        socket.on('listen-to-agents', () => {
-            addListener(socket);
+        socket.on('listen-to-agents', options => {
+            socket.data.webgl = options?.webgl === true;
+            if (!agent_listeners.includes(socket)) addListener(socket);
         });
     });
 
@@ -740,12 +744,13 @@ function sendViewFrames() {
     for (let agentName in agent_connections) {
         const agent = agent_connections[agentName];
         if (!agent.in_game || !agent.socket || !agent.view_on || agent.view_pending) continue;
+        if (!agent_listeners.some(listener => wantsJpeg(listener, agentName))) continue;
         agent.view_pending = true;
         agent.socket.timeout(5000).emit('get-view-frame', (err, view) => {
             agent.view_pending = false;
             if (err) view = { status: 'view not responding' };
             for (let listener of agent_listeners) {
-                listener.emit('bot-view', agentName, view);
+                if (wantsJpeg(listener, agentName)) listener.emit('bot-view', agentName, view);
             }
         });
     }

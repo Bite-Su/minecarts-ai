@@ -243,8 +243,11 @@
            is drawn over it stays on it */
         .stage.with-view { --view-room: 240px; align-self: flex-start; width: 100%; user-select: none; -webkit-user-select: none; max-width: max(240px, calc((100vh - var(--view-room)) * 800 / 512)); }
         .agent.full .stage.with-view { --view-room: 120px; }
-        .view { aspect-ratio: 800 / 512; background: #0c0d0e; border-radius: 6px; overflow: hidden; }
+        .view { position: relative; aspect-ratio: 800 / 512; background: #0c0d0e; border-radius: 6px; overflow: hidden; }
         .view[hidden] { display: none; }
+        .view canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+        .view:has(canvas) img { display: none; }
+        .view-fps { position: absolute; top: 14px; right: 94px; font-size: 11px; color: white; text-shadow: 0 1px 3px black; }
         .view img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; pointer-events: none; }
         .hud { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
         .vitals { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; } /* health left, food right, as in game */
@@ -882,7 +885,7 @@
         const agentSettings = {};
         const lastMessage = {};
         const inventoryOpen = {};
-        const views = {}; // name -> { url, status, at }
+        const views = Object.create(null);
         let currentAgents = [];
 
         const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -900,10 +903,13 @@
         }
         socket.on('connect', () => {
             setServerStatus('online');
-            socket.emit('listen-to-agents');
+            socket.emit('listen-to-agents', { webgl: true });
             Object.keys(agentSettings).forEach(name => delete agentSettings[name]);
         });
-        socket.on('disconnect', () => setServerStatus('offline'));
+        socket.on('disconnect', () => {
+            setServerStatus('offline');
+            for (const name of Object.keys(views)) closeView(name);
+        });
         socket.on('connect_error', () => setServerStatus('offline'));
 
         // ---- item icons ----
@@ -979,19 +985,16 @@
             try { localStorage.setItem('mindcraft_minimized', JSON.stringify(minimized)); } catch { /* storage blocked */ }
             const card = document.querySelector(`[data-agent="${CSS.escape(n)}"]`);
             card?.classList.toggle('min', !!minimized[n]);
+            applyView(n);
             const btn = agentEl(n, 'minBtn');
             if (btn) { btn.innerHTML = minimized[n] ? ICON.maximize : ICON.minimize; btn.title = minimized[n] ? 'Maximize' : 'Minimize'; }
         }
 
-        // the agent only renders its view while it is shown here, so hiding it frees the CPU and memory it takes
+        // Each page subscribes while the view is visible and releases it on hide.
         function toggleView(n) {
             const agent = currentAgents.find(a => a.name === n);
             if (!agent) return;
             agent.view_on = !agent.view_on;
-            if (!agent.view_on) {
-                if (views[n]?.url) URL.revokeObjectURL(views[n].url);
-                delete views[n];
-            }
             socket.emit('set-view', n, agent.view_on);
             applyView(n);
         }
@@ -1251,6 +1254,9 @@
         function renderAgents(agents) {
             const prev = Object.fromEntries(currentAgents.map(a => [a.name, a]));
             currentAgents = inOrder(agents);
+            for (const name of Object.keys(views)) {
+                if (!agents.some(agent => agent.name === name && viewWanted(agent))) closeView(name);
+            }
             if (!agents.length) {
                 agentsEl.innerHTML = `<div class="empty-state">No agents<button class="primary" onclick="openCreateDialog()">New agent</button></div>`;
                 return;
@@ -1277,8 +1283,6 @@
                     delete inventoryOpen[name];
                     delete minimized[name];
                     delete historyOpen[name];
-                    if (views[name]?.url) URL.revokeObjectURL(views[name].url);
-                    delete views[name];
                 }
             }
             layoutColumns();
@@ -1679,10 +1683,54 @@
         });
 
         // ---- view ----
-        // frames come about twice a second while the agent's render_bot_view is on.
-        // no box is shown until the first frame, and a small status pill says why there is none.
+        function closeView(name) {
+            const view = views[name];
+            if (!view) return;
+            delete views[name];
+            clearTimeout(view.timer);
+            view.renderer?.close();
+            if (view.url) URL.revokeObjectURL(view.url);
+            if (socket.connected) socket.emit('watch-world', name, 'off');
+        }
+
+        async function openView(name, box) {
+            const view = views[name] = { status: 'view loading' };
+            view.fail = error => {
+                if (views[name] !== view || view.jpeg) return;
+                console.warn('Switching to JPEG preview', error);
+                clearTimeout(view.timer);
+                view.jpeg = true;
+                view.renderer?.close();
+                view.renderer = null;
+                view.status = 'loading JPEG preview';
+                socket.emit('watch-world', name, 'jpeg');
+                applyView(name);
+            };
+            view.timer = setTimeout(() => view.fail('viewer timed out'), 20000);
+            try {
+                const { createWorldView } = await import('/world-view.js');
+                if (views[name] !== view || view.jpeg) return;
+                view.renderer = createWorldView(box, () => {
+                    clearTimeout(view.timer);
+                    view.status = null;
+                    applyView(name);
+                }, view.fail);
+                socket.emit('watch-world', name, 'webgl');
+            } catch (error) {
+                view.fail(error);
+            }
+        }
+
+        socket.on('world-data', (name, event, data) => {
+            const view = views[name];
+            if (!view?.renderer) return;
+            try { view.renderer.receive(event, data); }
+            catch (error) { view.fail(error); }
+        });
+
         socket.on('bot-view', (name, view) => {
-            const v = views[name] ??= {};
+            const v = views[name];
+            if (!v?.jpeg) return;
             if (view?.frame) {
                 if (v.url) URL.revokeObjectURL(v.url);
                 v.url = URL.createObjectURL(new Blob([view.frame], { type: 'image/jpeg' }));
@@ -1700,8 +1748,10 @@
             const pill = agentEl(name, 'viewStatus');
             const body = agentEl(name, 'body');
             if (!box || !pill || !body) return;
+            const wanted = socket.connected && agent && viewWanted(agent) && !minimized[name];
+            if (!wanted) closeView(name);
+            else if (!views[name]) openView(name, box);
             const v = views[name] || {};
-            const wanted = agent && viewWanted(agent);
             const eye = agentEl(name, 'eyeBtn');
             if (eye) {
                 const on = !!agent?.view_on;
@@ -1713,14 +1763,14 @@
                 }
             }
             const stale = v.at && Date.now() - v.at > 6000;
-            const showing = wanted && v.url && !v.status && !stale;
+            const showing = wanted && (v.url || v.renderer) && !v.status && !stale;
             box.hidden = !showing;
             body.classList.toggle('with-view', !!showing);
-            if (showing) {
+            if (showing && v.url) {
                 const img = agentEl(name, 'viewImg');
                 if (img.getAttribute('src') !== v.url) img.src = v.url;
             }
-            const status = !wanted ? null : v.status ? v.status : stale ? 'view not responding' : !v.url ? 'view loading' : null;
+            const status = !wanted ? null : v.status ? v.status : stale ? 'view not responding' : !showing ? 'view loading' : null;
             pill.hidden = !status;
             pill.textContent = status || '';
             pill.title = status || '';
