@@ -1,4 +1,44 @@
-<h1 align="center">🧠mindcraft⛏️</h1>
+# Mindcraft · WebGL & RTS view
+
+Watch an agent work from above, then switch to its eyes to see what it is looking at. This fork of [Mindcraft](https://github.com/mindcraft-bots/mindcraft) adds two browser cameras to the existing agent card. You can keep chatting with the agent while you watch.
+
+**[Install this fork](#install-and-run)** · **[Camera controls](#camera-controls)** · **[中文说明](#中文说明)**
+
+![RTS view of the ViewTest agent on a village path beside a farm and a bridge, with a heading arrow and camera controls](docs/rts-view.png)
+
+*Captured in Chrome on a local Minecraft Java 1.20.1 test server.*
+
+## Camera controls
+
+Open MindServer at `http://localhost:8080` (or your configured `mindserver_port`). Once an agent joins the world, use the **eye** button to show its view. Choose **FPV** for first person or **RTS** for the overhead camera. The expand button works in both modes.
+
+| In RTS view | Action |
+| --- | --- |
+| **W A S D** or drag with the left or middle mouse button | Pan away from the agent |
+| **Q / E** | Rotate the camera in 45° steps |
+| **Mouse wheel** | Zoom in or out |
+| **Space** or **Follow** | Center the camera on the agent and resume following |
+
+Click the scene to return keyboard focus after typing in chat. The ring marks the agent's feet. The arrow beside its name shows its facing direction relative to your camera.
+
+- **First person (P1)** renders the streamed world in WebGL. Each browser can fall back to a first-person JPEG preview if WebGL or the world stream is unavailable.
+- **RTS observation (P2.0)** uses the same live scene. Two viewers can watch one agent from different angles. Camera controls run locally and make zero LLM calls. Use chat or the Commands panel to direct the agent.
+- **View limits** depend on the chunks loaded around the agent. Panning is capped at 40 blocks per horizontal axis. Roofs and terrain can hide the model, so switch to FPV when exploring indoors or underground.
+
+## 中文说明
+
+这个 Fork 在原有 Agent 卡片里加入了 WebGL 第一人称和 RTS 俯视镜头。打开 MindServer，点击眼睛显示画面，右上角的 **FPV / RTS** 可以随时切换视角。两个浏览器可以用不同视角观察同一个 Agent。
+
+进入 **RTS** 后，镜头默认跟随 Agent 的位置。脚下圆环标记位置，名字旁的箭头表示朝向。按 **WASD** 或用鼠标左键、中键拖动可自由平移，**Q / E** 每次旋转 45°，滚轮缩放，**空格** 或 **Follow** 回到跟随状态。聊天后点击画面即可继续用键盘操作镜头。
+
+P2.0 提供观察功能，移动镜头不消耗模型额度。给 Agent 下令请使用聊天框或 Commands 面板。镜头范围取决于 Agent 周围已加载的区块，遇到屋顶或山体遮挡时可切回第一人称。浏览器回退到 JPEG 预览时仅提供第一人称画面。
+
+---
+
+## About Mindcraft
+
+The original Mindcraft project provides the agents, skills and model integrations. Its project links and setup guide follow below.
+
 <h1 align="center">
   <a href="https://trendshift.io/repositories/14816" target="_blank"><img src="https://trendshift.io/api/badge/repositories/14816" alt="mindcraft-bots%2Fmindcraft | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 </h1>
@@ -33,7 +73,12 @@ Do not connect this bot to public servers with coding enabled. This project allo
 
 1. Make sure you have the requirements above.
 
-2. Download the [latest release](https://github.com/mindcraft-bots/mindcraft/releases/latest) and unzip it, or clone the repository.
+2. Clone this fork to get both cameras. You can also [download the develop branch as a ZIP](https://github.com/Bite-Su/mindcraft/archive/refs/heads/develop.zip).
+
+   ```bash
+   git clone https://github.com/Bite-Su/mindcraft.git
+   cd mindcraft
+   ```
 
 3. Rename `keys.example.json` to `keys.json` and fill in your API keys (you only need one). The desired model is set in `andy.json` or other profiles. For other models refer to the table below.
 
@@ -42,6 +87,8 @@ Do not connect this bot to public servers with coding enabled. This project allo
 5. Start a minecraft world and open it to LAN on localhost port `55916`
 
 6. Run `node main.js` from the installed directory
+
+7. Open `http://localhost:8080` and try the [camera controls](#camera-controls) on a connected agent.
 
 If you encounter issues, check the [FAQ](https://github.com/mindcraft-bots/mindcraft/blob/main/FAQ.md) or find support on [discord](https://discord.gg/mp73p35dzC). We are currently not very responsive to github issues. To run tasks please refer to [Minecollab Instructions](minecollab.md#installation)
 
