@@ -1,0 +1,86 @@
+diff --git a/node_modules/prismarine-viewer/viewer/lib/models.js b/node_modules/prismarine-viewer/viewer/lib/models.js
+index 7517058..da9d553 100644
+--- a/node_modules/prismarine-viewer/viewer/lib/models.js
++++ b/node_modules/prismarine-viewer/viewer/lib/models.js
+@@ -206,8 +206,9 @@ function matmulmat3 (a, b) {
+
+ function buildRotationMatrix (axis, degree) {
+   const radians = degree / 180 * Math.PI
+-  const cos = Math.cos(radians)
+-  const sin = Math.sin(radians)
++  // Quarter turns must leave axis-aligned normals exact for block lookups.
++  const cos = degree % 90 === 0 ? Math.round(Math.cos(radians)) : Math.cos(radians)
++  const sin = degree % 90 === 0 ? Math.round(Math.sin(radians)) : Math.sin(radians)
+
+   const axis0 = { x: 0, y: 1, z: 2 }[axis]
+   const axis1 = (axis0 + 1) % 3
+@@ -263,6 +264,10 @@ function renderElement (world, cursor, element, doAO, attr, globalMatrix, global
+       if (eFace.tintindex === 0) {
+         if (block.name === 'redstone_wire') {
+           tint = tints.redstone[`${block.getProperties().power}`]
++        } else if (block.name === 'leaf_litter') {
++          tint = [0.78, 0.54, 0.3]
++        } else if (block.name === 'pale_oak_leaves') {
++          tint = [0.76, 0.77, 0.74]
+         } else if (block.name === 'birch_leaves' ||
+           block.name === 'spruce_leaves' ||
+           block.name === 'lily_pad') {
+@@ -341,7 +346,7 @@ function renderElement (world, cursor, element, doAO, attr, globalMatrix, global
+         // TODO: correctly interpolate ao light based on pos (evaluate once for each corner of the block)
+
+         const ao = (side1Block && side2Block) ? 0 : (3 - (side1Block + side2Block + cornerBlock))
+-        light = (ao + 1) / 4
++        light = 0.46 + ao * 0.18
+         aos.push(ao)
+       }
+
+@@ -465,10 +470,16 @@ function matchProperties (block, properties) {
+   if (!properties) { return true }
+
+   properties = parseProperties(properties)
+-  const blockProps = block.getProperties()
++  let blockProps = block.getProperties()
++  if (block.name === 'creaking_heart' && blockProps.active !== undefined) {
++    blockProps = { ...blockProps, creaking_heart_state: blockProps.active ? 'awake' : 'uprooted' }
++  }
+   if (properties.OR) {
+     return properties.OR.some((or) => matchProperties(block, or))
+   }
++  if (properties.AND) {
++    return properties.AND.every((and) => matchProperties(block, and))
++  }
+   for (const prop in blockProps) {
+     if (typeof properties[prop] === 'string' && !properties[prop].split('|').some((value) => value === blockProps[prop] + '')) {
+       return false
+@@ -479,7 +490,7 @@ function matchProperties (block, properties) {
+
+ function getModelVariants (block, blockStates) {
+   // air, cave_air, void_air and so on...
+-  if (block.name.includes('air')) return []
++  if (block.name === 'air' || block.name === 'cave_air' || block.name === 'void_air') return []
+   const state = blockStates[block.name] ?? blockStates.missing_texture
+   if (!state) return []
+   if (state.variants) {
+diff --git a/node_modules/prismarine-viewer/viewer/lib/worldrenderer.js b/node_modules/prismarine-viewer/viewer/lib/worldrenderer.js
+index 6288721..b64cce7 100644
+--- a/node_modules/prismarine-viewer/viewer/lib/worldrenderer.js
++++ b/node_modules/prismarine-viewer/viewer/lib/worldrenderer.js
+@@ -91,7 +91,8 @@ class WorldRenderer {
+   }
+
+   updateTexturesData () {
+-    loadTexture(this.texturesDataUrl || `textures/${this.version}.png`, texture => {
++    const assets = this.version === '1.21.4' ? '1.21-modern' : this.version
++    loadTexture(this.texturesDataUrl || `textures/${assets}.png`, texture => {
+       texture.magFilter = THREE.NearestFilter
+       texture.minFilter = THREE.NearestFilter
+       texture.flipY = false
+@@ -101,7 +102,7 @@ class WorldRenderer {
+     const loadBlockStates = () => {
+       return new Promise(resolve => {
+         if (this.blockStatesData) return resolve(this.blockStatesData)
+-        return loadJSON(`blocksStates/${this.version}.json`, resolve)
++        return loadJSON(`blocksStates/${assets}.json`, resolve)
+       })
+     }
+     loadBlockStates().then((blockStates) => {

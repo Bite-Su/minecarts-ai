@@ -12,6 +12,10 @@ Give an agent a goal in chat, watch it work from above, then take manual control
 
 Open MindServer at `http://localhost:8080` (or your configured `mindserver_port`). Once an agent joins the world, click the **eye** on its card. Choose **FPV** for first person or **RTS** for the overhead camera. Both cameras support fullscreen.
 
+**Updating an existing checkout?** Run `npm install` in the project directory, restart MindServer and refresh the page. The installer builds matching block models and textures locally for newer Java 1.21 releases. This fixes white question marks on blocks like leaf litter, wildflowers and pale oak. Chests, signs and copper golem statues use simplified static models. Sign text is omitted.
+
+Both WebGL cameras use antialiasing, high-DPI scaling and soft terrain shadows. FPV adds distance fog. RTS keeps the terrain clear when zoomed out.
+
 ### Give orders in RTS (P2.1)
 
 Hover to read a block's name and coordinates. Left-click a block or entity to select it. Click **Auto** to switch to **Manual** and take control. This interrupts the current action and pauses chat responses and autonomous goals. Enabled self-preservation and self-defense can still interrupt an order.
@@ -41,6 +45,10 @@ Click the scene to return keyboard focus after typing. The green ring marks the 
 ## 中文说明
 
 这个 Fork 在原有 Agent 卡片里加入了 WebGL 第一人称和 RTS 俯视操控。打开 MindServer，点击眼睛显示画面，右上角的 **FPV / RTS** 可以切换视角。调整镜头和鼠标下令都直接在游戏中执行，无需调用大模型。
+
+**从旧版升级时**，请在项目目录运行 `npm install`，重启 MindServer 并刷新页面。安装脚本会在本地生成新版 Java 1.21 的方块模型和配套贴图，修复落叶、野花、苍白橡木等显示为白色问号的问题。箱子、告示牌和铜傀儡雕像使用简化静态模型，告示牌暂不显示文字。
+
+两种 WebGL 视角都支持抗锯齿、高分屏适配和柔和的地形阴影。第一人称加入远景雾，RTS 拉远时保留地形细节。
 
 ### RTS 鼠标指挥（P2.1）
 

@@ -19,7 +19,7 @@
         "google-translate-api-x": "^10.7.1",
         "groq-sdk": "^0.15.0",
         "minecraft-data": "^3.97.0",
-        "minecraft-assets": "^1.16.0",
+        "minecraft-assets": "1.19.0",
         "mineflayer": "^4.39.0",
         "mineflayer-armor-manager": "^2.0.1",
         "mineflayer-auto-eat": "^3.3.6",
@@ -29,7 +29,7 @@
         "node-canvas-webgl": "^0.3.0",
         "openai": "^4.4.0",
         "prismarine-item": "^1.15.0",
-        "prismarine-viewer": "^1.32.0",
+        "prismarine-viewer": "1.33.0",
         "process": "^0.11.10",
         "replicate": "^0.29.4",
         "ses": "^1.9.1",
@@ -44,7 +44,7 @@
       "gl": "^8.1.6"
     },
     "scripts": {
-        "postinstall": "patch-package",
+        "postinstall": "patch-package && node scripts/build-viewer-assets.js",
         "start": "node main.js",
         "test": "node --test \"tests/unit/*.test.js\"",
         "test:agent": "node tests/agent/run.js",

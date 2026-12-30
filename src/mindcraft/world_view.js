@@ -3,12 +3,13 @@ import { Viewer } from 'prismarine-viewer/viewer/lib/viewer.js';
 import { getVersion, supportedVersions } from 'prismarine-viewer/viewer/lib/version.js';
 import { Vec3 } from 'vec3';
 import { createRtsCamera } from './rts_camera.js';
+import { createViewLighting, viewPixelRatio } from './view_quality.js';
 
 // Prismarine's entity models expect THREE to be available globally.
 globalThis.THREE = THREE;
 
 export function createWorldView(box, ready, fail, sendOrder) {
-    const renderer = new THREE.WebGLRenderer();
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
     const canvas = renderer.domElement;
     let viewer;
     try {
@@ -19,6 +20,7 @@ export function createWorldView(box, ready, fail, sendOrder) {
         throw error;
     }
     box.append(canvas);
+    const lighting = createViewLighting(viewer, renderer);
     const rts = createRtsCamera(viewer, box, sendOrder);
     const worker = viewer.world.workers[0];
     const fps = document.createElement('span');
@@ -34,24 +36,31 @@ export function createWorldView(box, ready, fail, sendOrder) {
     function resize() {
         const { clientWidth: width, clientHeight: height } = box;
         if (!width || !height) return;
-        renderer.setSize(width, height, false);
+        const ratio = viewPixelRatio(width, height, window.devicePixelRatio || 1);
+        renderer.setDrawingBufferSize(width, height, ratio);
         viewer.camera.aspect = width / height;
         viewer.camera.updateProjectionMatrix();
         rts.resize(width, height);
     }
     const observer = new ResizeObserver(resize);
     observer.observe(box);
+    window.addEventListener('resize', resize);
     canvas.addEventListener('webglcontextlost', fail);
     worker.addEventListener('error', fail);
     worker.addEventListener('message', ({ data }) => {
-        if (data.type === 'geometry') hasGeometry = true;
+        if (data.type === 'geometry') {
+            lighting.sectionChanged(data.key);
+            hasGeometry = true;
+        }
     });
     function render(now) {
         try {
             viewer.update();
             const seconds = Math.min(0.1, (now - previousFrame) / 1000);
             previousFrame = now;
-            renderer.render(viewer.scene, rts.update(seconds));
+            const camera = rts.update(seconds);
+            lighting.update(camera, now);
+            renderer.render(viewer.scene, camera);
             if (!started && hasGeometry && viewer.world.material.map?.image) {
                 started = true;
                 ready();
@@ -75,6 +84,7 @@ export function createWorldView(box, ready, fail, sendOrder) {
             switch (event) {
                 case 'version': {
                     rts.reset();
+                    hasGeometry = false;
                     // Chunk IDs must be decoded with the server version, even if
                     // the closest available texture atlas is from an older patch.
                     const assets = getVersion(data) ?? supportedVersions.at(-1);
@@ -105,6 +115,7 @@ export function createWorldView(box, ready, fail, sendOrder) {
             cancelAnimationFrame(animation);
             rts.close();
             observer.disconnect();
+            window.removeEventListener('resize', resize);
             canvas.removeEventListener('webglcontextlost', fail);
             worker.removeEventListener('error', fail);
             worker.terminate();
@@ -112,7 +123,7 @@ export function createWorldView(box, ready, fail, sendOrder) {
                 object.geometry?.dispose();
                 object.material?.dispose();
             });
-            viewer.world.material.map?.dispose();
+            lighting.dispose();
             renderer.dispose();
             renderer.forceContextLoss();
             canvas.remove();
