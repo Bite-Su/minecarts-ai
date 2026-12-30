@@ -1,5 +1,8 @@
 {
-    "name": "mindcraft",
+    "name": "minecarts-ai",
+    "description": "Play Minecraft with AI agents, natural language and real-time strategy controls. A Mindcraft fork.",
+    "license": "MIT",
+    "repository": "github:Bite-Su/minecarts-ai",
     "type": "module",
     "dependencies": {
         "@anthropic-ai/sdk": "^1.8.0",

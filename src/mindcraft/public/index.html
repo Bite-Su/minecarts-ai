@@ -3,29 +3,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>mindcraft</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <title>MineCARTS — A Mindcraft Fork</title>
+    <link rel="icon" type="image/png" href="minecarts.png">
+    <link rel="stylesheet" href="minecarts.css">
     <script src="/socket.io/socket.io.js"></script>
     <style>
-        :root {
-            --bg: #141517;
-            --panel: #1e2023;
-            --panel-2: #26292d;
-            --panel-3: #2f3338;
-            --line: #363a40;
-            --text: #e6e6e6;
-            --muted: #9a9fa6;
-            --faint: #6b7078;
-            --green: #5fbf6a;
-            --green-dark: #3f9a4b;
-            --red: #e05a4f;
-            --red-dark: #b8443a;
-            --amber: #e0a54f;
-            --blue: #5fa8e0;
-            --health: #e0574f;
-            --food: #c98a3d;
-            --radius: 8px;
-        }
         * { box-sizing: border-box; }
         html, body { margin: 0; }
         body {
@@ -47,10 +29,11 @@
             cursor: pointer;
             white-space: nowrap;
         }
-        button:hover:not(:disabled) { background: #3a3f45; }
+        button:hover:not(:disabled) { background: #354a64; }
+        button.brand:hover:not(:disabled) { background: transparent; }
         button:disabled { opacity: 0.4; cursor: not-allowed; }
-        button.primary { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
-        button.primary:hover:not(:disabled) { background: var(--green); }
+        button.primary { background: var(--green); border-color: transparent; color: #0c3024; font-weight: 650; }
+        button.primary:hover:not(:disabled) { background: #acfad3; }
         button.danger { color: #f2b2ac; }
         button.danger:hover:not(:disabled) { background: var(--red-dark); border-color: var(--red-dark); color: #fff; }
         button.quiet { background: transparent; border-color: transparent; color: var(--muted); }
@@ -67,37 +50,8 @@
         input:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
         input:disabled { opacity: 0.5; }
 
-        /* header */
-        header {
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 20px;
-            background: rgba(20, 21, 23, 0.92);
-            backdrop-filter: blur(6px);
-            border-bottom: 1px solid var(--line);
-        }
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            cursor: pointer;
-            user-select: none;
-            background: none;
-            border: none;
-            padding: 0;
-        }
-        .brand:hover { background: none !important; }
-        #brain { width: 50px; height: 43px; image-rendering: pixelated; } /* exact size set in sizeBrain() */
-        .brand h1 {
-            margin: 0;
-            font-size: 26px;
-            font-weight: 750;
-            letter-spacing: -0.02em;
-        }
+        header { position: sticky; top: 0; z-index: 10; }
+        header h1 { display: flex; }
         .server-status {
             display: flex;
             align-items: center;
@@ -105,14 +59,11 @@
             font-size: 12px;
             color: var(--muted);
         }
-        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
-        .dot.on { background: var(--green); }
         .dot.off { background: var(--red); }
-        .dot.wait { background: var(--amber); }
         .header-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
-        .username { width: 150px; }
+        .username { width: 120px; }
 
-        main { padding: 12px 14px 16px; flex: 1; }
+        main { padding: 16px 20px; flex: 1; }
         /* always at the bottom of the window: saving on the left, a new agent on the right */
         footer {
             position: sticky;
@@ -123,13 +74,13 @@
             justify-content: space-between;
             gap: 12px;
             padding: 8px 20px;
-            background: rgba(20, 21, 23, 0.92);
+            background: #101927f5;
             backdrop-filter: blur(6px);
             border-top: 1px solid var(--line);
         }
         /* columns of cards, each its own stack: a card that grows only pushes down the ones under it. layoutColumns() fills them */
         #agents { display: flex; gap: 10px; align-items: flex-start; }
-        .agent-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+        .agent-col { container-type: inline-size; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
         /* controls for all the agents at once, or all the ones the search leaves */
         dialog.small { width: min(400px, calc(100vw - 32px)); }
         /* the session, on the left of the footer: where the agents are, save and load, autosave, and its name */
@@ -169,19 +120,17 @@
         .group-bar .message-all { display: flex; gap: 6px; flex: 2 1 0; min-width: 220px; }
         .group-bar .message-all input { flex: 1 1 auto; }
         .group-bar input { flex: 0 1 240px; font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; min-width: 0; }
-        .agent[hidden] { display: none; }
+        .agent[hidden], .group-bar[hidden] { display: none; }
         .nav-link { color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 6px; }
         .nav-link:hover { background: var(--panel-3); color: var(--text); }
         .username-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-        .empty-state {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
-            padding: 60px 0;
-            color: var(--muted);
-        }
+        .empty-state { width: min(760px, 100%); margin: 6vh auto 0; text-align: center; }
+        .empty-state img { width: 100%; display: block; border-radius: var(--radius); }
+        .empty-state h2 { margin: 24px 0 8px; font-size: 22px; }
+        .empty-state p { margin: 0 auto 20px; color: var(--muted); line-height: 1.6; }
+        .empty-state button { margin: 4px; padding: 8px 16px; }
+        main:has(.empty-state) + footer > button { display: none; }
+        main:has(.empty-state) + footer:has(.session-name.unsaved) { display: none; }
 
         /* agent card */
         .agent {
@@ -208,11 +157,11 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 5px 8px 5px 10px;
+            padding: 9px 10px 9px 12px;
             border-bottom: 1px solid var(--line);
             flex-wrap: wrap;
         }
-        .agent-name { font-weight: 650; font-size: 16px; }
+        .agent-name { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
         .pill {
             font-size: 12px;
             padding: 2px 8px;
@@ -238,10 +187,15 @@
         .agent-body { display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 2px; }
         /* the stage holds health, food and where the agent is. with the view on it is the view, and those are drawn over it like the game's own screen */
         .stage { position: relative; }
+        .stage:not(.with-view) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .stage:not(.with-view) .hud { width: 100%; }
+        .stage:not(.with-view) .view-ctl { position: static; order: 1; margin-left: auto; }
+        .stage:not(.with-view) .view-eye { gap: 7px; color: var(--green); background: #1d3c39; }
+
         /* the view is never taller than the window less the page's and the card's top rows and a strip of the controls
            under it. The stage is made narrower for that, not the view shorter, so the picture keeps its shape and what
            is drawn over it stays on it */
-        .stage.with-view { --view-room: 240px; container-type: inline-size; align-self: flex-start; width: 100%; user-select: none; -webkit-user-select: none; max-width: max(240px, calc((100vh - var(--view-room)) * 800 / 512)); }
+        .stage.with-view { --view-room: 240px; container-type: inline-size; align-self: center; width: 100%; user-select: none; -webkit-user-select: none; max-width: max(240px, calc((100vh - var(--view-room)) * 800 / 512)); }
         .agent.full .stage.with-view { --view-room: 120px; }
         .view { position: relative; aspect-ratio: 800 / 512; background: #0c0d0e; border-radius: 6px; overflow: hidden; }
         .view[hidden] { display: none; }
@@ -350,6 +304,13 @@
             .rts-toolbar kbd { display: none; }
             .rts-selection { bottom: 65px; }
             .rts-selection button, .rts-toolbar button { padding: 4px 6px; }
+            .view.rts .rts-status:not([hidden]) {
+                top: 42px;
+                padding: 3px 6px;
+                font-size: 11px;
+                line-height: 1.2;
+                max-width: calc(100% - 130px);
+            }
         }
         .view img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; pointer-events: none; }
         .hud { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -408,6 +369,10 @@
         .icons { display: flex; min-height: 18px; }
         .icons .icon { position: relative; width: 16px; height: 18px; } /* 9 pixel icons every 8 pixels, as the game spaces them */
         .icons img { position: absolute; inset: 0; width: 18px; height: 18px; image-rendering: pixelated; }
+        @container (max-width: 360px) {
+            .stage.with-view .icons .icon { width: 4cqi; }
+            .stage.with-view .icons img { width: 4.5cqi; height: 4.5cqi; }
+        }
         .facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-size: 13px; }
         .facts dt { color: var(--muted); }
         .facts dd { margin: 0; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -473,11 +438,11 @@
         @media (prefers-reduced-motion: reduce) { .turn.typing .dots i { animation: none; opacity: .7; } }
 
         /* a section's title and, when open, its contents share one background */
-        .section { margin: 4px 8px 0; background: var(--panel-2); border-radius: 6px; }
+        .section { margin: 6px 8px 0; background: var(--panel-2); border-radius: 6px; }
         .section .slot { background: var(--panel); }
         .inv-toggle {
             width: 100%;
-            padding: 4px 8px;
+            padding: 8px 10px;
             display: flex;
             align-items: center;
             gap: 7px;
@@ -533,8 +498,52 @@
         }
         .cmd-result.error { color: var(--red); }
 
-        .message-row { display: flex; gap: 6px; padding: 6px 8px 8px; }
+        .message-row { display: flex; gap: 8px; padding: 10px 8px 8px; }
+        .message-row input[type="text"] { padding: 9px 10px; }
         .message-row input { flex: 1; }
+        .order-help { display: none; }
+
+        /* A wide card keeps the message input beside the scene while the tools scroll. */
+        @container (min-width: 940px) {
+            .agent:not(.min, .full, [hidden]):has(.stage.with-view) {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) clamp(330px, 29cqi, 460px);
+            }
+            .agent-head { grid-column: 1 / -1; }
+            .agent:has(.stage.with-view) .agent-body { justify-content: center; padding: 10px; }
+            .agent:not(.full) .stage.with-view { --view-room: 220px; }
+            .agent:has(.stage.with-view) .agent-console {
+                display: flex;
+                flex-direction: column;
+                contain: size;
+                min-height: 300px;
+                border-left: 1px solid var(--line);
+                padding: 4px 3px 3px;
+            }
+            .agent:has(.stage.with-view) .tools { flex: 1 1 0; overflow: auto; }
+            .agent:has(.stage.with-view) .inv-toggle { padding: 12px; }
+            .agent:has(.stage.with-view) .inv-toggle[aria-expanded="false"]:has(.last:not(:empty)) { flex-wrap: wrap; }
+            .agent:has(.stage.with-view) .inv-toggle[aria-expanded="false"] .last:not(:empty) {
+                flex-basis: 100%;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+                line-height: 1.55;
+                max-height: 9.3em;
+            }
+            .agent:has(.stage.with-view) .tools:not(:has([aria-expanded="true"])) .order-help {
+                display: block;
+                color: var(--muted);
+                font-size: 14px;
+                line-height: 1.55;
+                margin: 22px 20px 8px;
+            }
+            .order-help strong { color: var(--text); }
+            .order-help p { margin: 5px 0 14px; }
+            .order-help .manual-help, .order-help .take-over { display: none; }
+            .agent:has(.view canvas) .take-over { display: block; }
+            .agent:has(.view.rts .rts-mode[aria-pressed="true"]) .auto-help { display: none; }
+            .agent:has(.view.rts .rts-mode[aria-pressed="true"]) .manual-help { display: block; }
+        }
 
         /* dialogs */
         dialog {
@@ -706,31 +715,42 @@
         .switch input:checked + span::after { transform: translateX(14px); background: #fff; }
         .switch input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 1px; }
 
-        @media (max-width: 640px) {
-            header { padding: 10px 12px; flex-wrap: wrap; }
-            main { padding: 12px; }
-            footer { padding: 8px 12px; }
+        @media (max-width: 720px) {
+            .header-actions { width: 100%; justify-content: space-between; gap: 4px; }
+            .username { width: 86px; }
+            .server-status { margin-left: auto; }
+            main { padding: 10px 8px; }
+            footer { padding: 8px; gap: 6px; }
+            .session { gap: 5px; }
+            .group-bar button, footer button, .header-actions button, .nav-link { padding: 6px 8px; font-size: 13px; }
+            .group-bar .message-all, .filter-bar { flex-basis: 100%; }
+            .group-bar .filter-open { flex-wrap: wrap; }
+            .agent-head { padding: 6px; gap: 5px; }
+            .agent-head .actions { gap: 0; }
+            .stage:not(.with-view) .icons .icon { width: 14px; }
         }
     </style>
 </head>
 <body>
     <header>
-        <button class="brand" id="brand" title="replay">
-            <canvas id="brain" width="16" height="14"></canvas>
-            <h1>mindcraft</h1>
-        </button>
-        <span class="server-status" id="serverStatus" title="connecting"><span class="dot wait" id="serverDot"></span></span>
-        <button class="danger" onclick="confirmShutdown()">Shut down</button>
+        <h1>
+            <button class="brand" id="brand" type="button" title="Replay animation">
+                <img src="minecarts.png" alt="">
+                <span>Mine<strong>CARTS</strong><small>A Mindcraft Fork</small></span>
+            </button>
+        </h1>
+        <span class="server-status" role="status"><span class="dot" id="serverDot"></span><span id="serverStatus">Connecting</span></span>
         <div class="header-actions">
-            <label class="username-label" title="Messages and commands from this page are sent under this name">username
+            <label class="username-label" title="Messages and commands from this page are sent under this name">Send as
                 <input type="text" id="username" class="username" placeholder="ADMIN" maxlength="16" spellcheck="false" autocomplete="off">
             </label>
-            <a class="nav-link" href="history.html" title="What the bots have said: each bot's history, their conversations with each other, and the firehose of everything">Records →</a>
+            <a class="nav-link" href="history.html">Records →</a>
+            <button class="danger" onclick="confirmShutdown()">Shut down</button>
         </div>
     </header>
 
     <main>
-        <div class="group-bar" id="groupBar">
+        <div class="group-bar" id="groupBar" hidden>
             <div class="filter-bar" id="filterBar">
                 <button class="filter-toggle" id="filterBtn" onclick="openFilter()"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/></svg>Filter agents</button>
                 <div class="filter-open" id="filterOpen" hidden>
@@ -746,7 +766,7 @@
             <button id="disconnectAllBtn" onclick="disconnectAllAgents()">Disconnect all</button>
             <button id="removeAllBtn" class="danger" onclick="removeAllAgents()">Remove all</button>
             <div class="message-all">
-                <input type="text" id="messageAll" placeholder="Message all as ADMIN" autocomplete="off" onkeydown='if (event.key === "Enter") sendToAll()'>
+                <input type="text" id="messageAll" placeholder="Message all as ADMIN" autocomplete="off" onkeydown='if (event.key === "Enter" && !event.isComposing) sendToAll()'>
                 <button class="primary" id="messageAllBtn" onclick="sendToAll()">Send</button>
             </div>
         </div>
@@ -865,126 +885,17 @@
     </dialog>
 
     <script>
-        // ---- pixel brain ----
-        // . empty, o outline, D dark red, m red, s salmon, p pink, l highlight, b bright
-        const BRAIN = [
-            '.......ooooooo.......',
-            '.....ooppmoolpoo.....',
-            '...oolmlmollpppmoo...',
-            '..olppppoplppmplpmo..',
-            '.ollmmpmoppmmpplpmo..',
-            '.opmmlpolpmllpmmpDmo.',
-            'ollpppmolmllpppmppmmo',
-            'opplpmoppmlppmDDmpmDo',
-            'oplsppopllsppDssoDDDo',
-            'ompslposlssmDssmDmmDo',
-            'oDsssmomssmDssmDDomDo',
-            '.ommmDoDmDssmmDDDmDo.',
-            '..ooDDooDmmmooDmmDDo.',
-            '....ooooooooDmmmDDo..',
-            '.........oDDoDDmoo...',
-            '..........oDDooo.....',
-            '...........obmo......',
-            '............ooo......',
-        ];
-        const BRAIN_COLORS = { o: '#5e1f20', D: '#8a3330', m: '#bb4e44', s: '#e9826c', p: '#f5977f', l: '#fdb8a0', b: '#ea6a58' };
-        const brainCanvas = document.getElementById('brain');
-        const brainCtx = brainCanvas.getContext('2d');
-        // every block is a whole number of screen pixels: scaling the canvas by a fraction makes
-        // some blocks a pixel wider than others and warps the art. ~2.4 CSS px per block, and the
-        // canvas is drawn at screen resolution so a block can still pop from a point
-        let BRAIN_SCALE = 4;
-        function sizeBrain() {
-            const dpr = window.devicePixelRatio || 1;
-            BRAIN_SCALE = Math.max(2, Math.round(2.4 * dpr));
-            brainCanvas.width = BRAIN[0].length * BRAIN_SCALE;
-            brainCanvas.height = BRAIN.length * BRAIN_SCALE;
-            brainCanvas.style.width = brainCanvas.width / dpr + 'px';
-            brainCanvas.style.height = brainCanvas.height / dpr + 'px';
+        const brand = document.getElementById('brand');
+        function playLogo() {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            brand.querySelector('img').animate([
+                { transform: 'translateX(-8px) rotate(-8deg)' },
+                { transform: 'translateY(-3px) rotate(5deg)' },
+                { transform: 'none' },
+            ], { duration: 450, easing: 'ease-out' });
         }
-        let brainRun = 0;
-        let brainShown = new Set(); // the blocks drawn in the last frame, as "x,y"
-        // collapse: the brain there is shrinks first, whole, as if zoomed out from, down to the one block it grows from
-        function playBrain(collapse = false) {
-            sizeBrain(); // again on each play, in case the page zoom changed
-            const run = ++brainRun;
-            const blocks = [];
-            BRAIN.forEach((row, y) => [...row].forEach((c, x) => { if (BRAIN_COLORS[c]) blocks.push({ x, y, c }); }));
-            // blocks grow outward from the brain's centre, with a little jitter so the front is ragged
-            const cx = blocks.reduce((s, b) => s + b.x, 0) / blocks.length;
-            const cy = blocks.reduce((s, b) => s + b.y, 0) / blocks.length;
-            blocks.forEach(b => b.dist = Math.hypot(b.x - cx, b.y - cy) + Math.random() * 1.5);
-            blocks.sort((a, b) => a.dist - b.dist);
-            const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-            // delay grows with the square root of the block's rank, so the first few blocks
-            // land one at a time and the rate keeps climbing until the outer shell fills in a rush
-            const spread = 1800, pop = 180;
-            blocks.forEach((b, i) => b.delay = spread * Math.sqrt(i / (blocks.length - 1)));
-            // the whole brain is drawn smaller and smaller about the seed block, until it is the size of one block,
-            // and the seed block fades in over it at the end, so that one turns into the other
-            const shrink = collapse && !reduce && brainShown.size > 1 ? 380 : 0;
-            const was_shown = brainShown;
-            blocks.forEach((b, i) => {
-                b.seed = shrink > 0 && i === 0;
-                b.was = was_shown.has(b.x + ',' + b.y);
-            });
-            const seed = blocks[0];
-            const grow_from = shrink;
-            // the brain as it is, as one picture: blocks drawn one by one at a scale leave seams the page shows through
-            let picture = null;
-            if (shrink > 0) {
-                picture = document.createElement('canvas');
-                picture.width = brainCanvas.width;
-                picture.height = brainCanvas.height;
-                const pen = picture.getContext('2d');
-                for (const b of blocks) {
-                    if (!b.was) continue;
-                    pen.fillStyle = BRAIN_COLORS[b.c];
-                    pen.fillRect(b.x * BRAIN_SCALE, b.y * BRAIN_SCALE, BRAIN_SCALE, BRAIN_SCALE);
-                }
-            }
-            const start = performance.now();
-            const draw = (b, size) => {
-                const off = (BRAIN_SCALE - size) / 2;
-                brainCtx.fillStyle = BRAIN_COLORS[b.c];
-                brainCtx.fillRect(b.x * BRAIN_SCALE + off, b.y * BRAIN_SCALE + off, size, size);
-            };
-            const frame = (now) => {
-                if (run !== brainRun) return;
-                brainCtx.clearRect(0, 0, brainCanvas.width, brainCanvas.height);
-                const shown = new Set();
-                const elapsed = now - start;
-                let done = true;
-                if (picture && elapsed < grow_from) { // (the first frame's time can be a moment before `start`)
-                    const t = Math.max(0, elapsed / shrink);
-                    const eased = t * t * (3 - 2 * t);
-                    const scale = 1 + (1 / BRAIN[0].length - 1) * eased; // down to one block wide
-                    const px = (seed.x + 0.5) * BRAIN_SCALE, py = (seed.y + 0.5) * BRAIN_SCALE;
-                    brainCtx.imageSmoothingEnabled = false; // crisp: smoothed, the blocks softened and seemed to move the moment it began
-                    brainCtx.drawImage(picture, px - px * scale, py - py * scale, picture.width * scale, picture.height * scale);
-                    brainCtx.globalAlpha = Math.max(0, (t - 0.6) / 0.4);
-                    draw(seed, BRAIN_SCALE);
-                    brainCtx.globalAlpha = 1;
-                    brainShown = new Set(blocks.filter(b => b.was).map(b => b.x + ',' + b.y)); // still the whole of it, if it is clicked again now
-                    requestAnimationFrame(frame);
-                    return;
-                }
-                for (const b of blocks) {
-                    const t = reduce || b.seed ? 1 : (elapsed - grow_from - b.delay) / pop;
-                    if (t <= 0) { done = false; continue; }
-                    if (t < 1) done = false;
-                    // grows past full size and settles back, like a block being placed
-                    const k = Math.min(t, 1);
-                    draw(b, k < 1 ? BRAIN_SCALE * (1 + 0.5 * Math.sin(k * Math.PI)) * Math.min(1, k * 1.6) : BRAIN_SCALE);
-                    shown.add(b.x + ',' + b.y);
-                }
-                brainShown = shown;
-                if (!done) requestAnimationFrame(frame);
-            };
-            requestAnimationFrame(frame);
-        }
-        document.getElementById('brand').addEventListener('click', () => playBrain(true));
-        playBrain();
+        brand.addEventListener('click', playLogo);
+        playLogo();
 
         // ---- state ----
         const socket = io({ path: window.location.pathname + 'socket.io' });
@@ -1004,10 +915,7 @@
         // ---- server status ----
         function setServerStatus(state) {
             byId('serverDot').className = 'dot ' + (state === 'online' ? 'on' : state === 'offline' ? 'off' : 'wait');
-            // only the dot shows: what it means is said on hover, and to a screen reader
-            const text = state === 'online' ? 'mindserver online' : state === 'offline' ? 'mindserver offline' : 'connecting';
-            byId('serverStatus').title = text;
-            byId('serverDot').setAttribute('aria-label', text);
+            byId('serverStatus').textContent = state === 'online' ? 'MindServer online' : state === 'offline' ? 'MindServer offline' : 'Connecting';
         }
         socket.on('connect', () => {
             setServerStatus('online');
@@ -1187,40 +1095,59 @@
                             </div>
                         </div>
                     </div>
-                    <div class="section">
-                        <button class="inv-toggle" aria-expanded="${open}" data-part="invToggle" onclick='toggleInventory(${q})'>
-                            <span class="chev">▸</span> ${toggleIcon('chest', agent.name)} Inventory <span class="meta" data-part="invMeta"></span>
-                        </button>
-                        <div class="inventory" data-part="inventory" ${open ? '' : 'hidden'}><span class="none">empty</span></div>
-                    </div>
-                    <div class="section">
-                        <button class="inv-toggle" aria-expanded="${!!commandsOpen[agent.name]}" data-part="cmdToggle" ${disabled} onclick='toggleCommands(${q})'>
-                            <span class="chev">▸</span> ${toggleIcon('diamond_pickaxe', agent.name)} Commands <span class="meta" data-part="cmdMeta"></span>
-                        </button>
-                        <div class="commands" data-part="commands" ${commandsOpen[agent.name] && agent.in_game ? '' : 'hidden'}>
-                            <div class="sub-head">Auto actions <span data-part="modesMeta"></span></div>
-                            <div class="modes" data-part="modes"><span class="none">loading…</span></div>
-                            <div class="sub-head">Commands</div>
-                            <div class="cmd-list" data-part="cmdList"></div>
-                            <form class="cmd-form" data-part="cmdForm" hidden onsubmit='event.preventDefault(); runCommand(${q})'></form>
-                            <pre class="cmd-result" data-part="cmdResult" hidden></pre>
-                        </div>
-                    </div>
-                    <div class="section">
-                        <button class="inv-toggle" aria-expanded="${!!historyOpen[agent.name]}" data-part="historyToggle" onclick='toggleHistory(${q})'>
-                            <span class="chev">▸</span> ${toggleIcon('writable_book', agent.name)} History <span class="last" data-part="message" title="${esc(lastMessage[agent.name] || '')}">${esc(lastMessage[agent.name] || '')}</span>
-                        </button>
-                        <div class="history-wrap" data-part="historyWrap" ${historyOpen[agent.name] ? '' : 'hidden'}>
-                            <div class="history-bar">
-                                <label title="Show the commands the agent ran as short lines, not as the blocks it wrote"><span class="switch"><input type="checkbox" class="readable-box" ${readableCommands ? 'checked' : ''} onchange="setReadable(this.checked)"><span></span></span>Readable commands</label>
+                    <div class="agent-console">
+                        <div class="tools">
+                            <div class="section">
+                                <button class="inv-toggle" aria-expanded="${open}" data-part="invToggle" onclick='toggleInventory(${q})'>
+                                    <span class="chev">▸</span> ${toggleIcon('chest', agent.name)} Inventory <span class="meta" data-part="invMeta"></span>
+                                </button>
+                                <div class="inventory" data-part="inventory" ${open ? '' : 'hidden'}><span class="none">empty</span></div>
                             </div>
-                            <div class="history" data-part="history"><span class="none">loading…</span></div>
+                            <div class="section">
+                                <button class="inv-toggle" aria-expanded="${!!commandsOpen[agent.name]}" data-part="cmdToggle" ${disabled} onclick='toggleCommands(${q})'>
+                                    <span class="chev">▸</span> ${toggleIcon('diamond_pickaxe', agent.name)} Commands <span class="meta" data-part="cmdMeta"></span>
+                                </button>
+                                <div class="commands" data-part="commands" ${commandsOpen[agent.name] && agent.in_game ? '' : 'hidden'}>
+                                    <div class="sub-head">Auto actions <span data-part="modesMeta"></span></div>
+                                    <div class="modes" data-part="modes"><span class="none">loading…</span></div>
+                                    <div class="sub-head">Commands</div>
+                                    <div class="cmd-list" data-part="cmdList"></div>
+                                    <form class="cmd-form" data-part="cmdForm" hidden onsubmit='event.preventDefault(); runCommand(${q})'></form>
+                                    <pre class="cmd-result" data-part="cmdResult" hidden></pre>
+                                </div>
+                            </div>
+                            <div class="section">
+                                <button class="inv-toggle" aria-expanded="${!!historyOpen[agent.name]}" data-part="historyToggle" onclick='toggleHistory(${q})'>
+                                    <span class="chev">▸</span> ${toggleIcon('writable_book', agent.name)} History <span class="last" data-part="message" title="${esc(lastMessage[agent.name] || '')}">${esc(lastMessage[agent.name] || '')}</span>
+                                </button>
+                                <div class="history-wrap" data-part="historyWrap" ${historyOpen[agent.name] ? '' : 'hidden'}>
+                                    <div class="history-bar">
+                                        <label title="Show the commands the agent ran as short lines, not as the blocks it wrote"><span class="switch"><input type="checkbox" class="readable-box" ${readableCommands ? 'checked' : ''} onchange="setReadable(this.checked)"><span></span></span>Readable commands</label>
+                                    </div>
+                                    <div class="history" data-part="history"><span class="none">loading…</span></div>
+                                </div>
+                            </div>
+                            <div class="order-help">
+                                <div class="auto-help">
+                                    <strong>Give ${n} a goal</strong>
+                                    <p>Try “Collect 8 oak logs, then wait where you are.”</p>
+                                    <div class="take-over">
+                                        <strong>Take control</strong>
+                                        <p>In RTS, click Auto to interrupt the current task. Right-click the ground to move or a player to follow.</p>
+                                    </div>
+                                </div>
+                                <div class="manual-help">
+                                    <strong>Manual control</strong>
+                                    <p>Right-click the ground to move or a player to follow. Select a mob and click Attack to fight it.</p>
+                                    <p>Click Manual to resume chat and autonomous goals.</p>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    <div class="message-row">
-                        <input type="text" placeholder="${esc(messagePlaceholder(agent.name))}" data-agent="${n}" ${disabled} data-part="input"
-                            onkeydown='if (event.key === "Enter") sendFromInput(${q})'>
-                        <button class="primary" ${disabled} onclick='sendFromInput(${q})'>Send</button>
+                        <div class="message-row">
+                            <input type="text" placeholder="${esc(messagePlaceholder(agent.name))}" data-agent="${n}" ${disabled} data-part="input"
+                                onkeydown='if (event.key === "Enter" && !event.isComposing) sendFromInput(${q})'>
+                            <button class="primary" ${disabled} onclick='sendFromInput(${q})'>Send</button>
+                        </div>
                     </div>
                 </article>`;
         }
@@ -1369,6 +1296,7 @@
         function updateGroupBar() {
             const filtered = !!filterText();
             const shown = shownAgents().length, total = currentAgents.length;
+            byId('groupBar').hidden = total < 2 && !filtered;
             const count = filtered ? String(shown) : 'all';
             byId('filterNote').textContent = filtered ? `Only seeing ${shown} of ${total} agent${total === 1 ? '' : 's'}` : '';
             byId('filterBar').classList.toggle('on', filtered);
@@ -1392,7 +1320,15 @@
                 if (!agents.some(agent => agent.name === name && viewWanted(agent))) closeView(name);
             }
             if (!agents.length) {
-                agentsEl.innerHTML = `<div class="empty-state">No agents<button class="primary" onclick="openCreateDialog()">New agent</button></div>`;
+                closeFilter();
+                agentsEl.innerHTML = `
+                    <div class="empty-state">
+                        <img src="minecarts.webp" alt="MineCARTS">
+                        <h2>Bring an agent into your world</h2>
+                        <p>Choose a Minecraft server and a model, or pick up a saved session.</p>
+                        <button class="primary" onclick="openCreateDialog()">New agent</button>
+                        <button id="emptyLoadBtn" onclick="openLoadDialog()">Load session</button>
+                    </div>`;
                 return;
             }
             agentsEl.querySelector('.empty-state')?.remove();
@@ -1444,6 +1380,8 @@
             byId('autosaveLabel').title = sessionState.name ? 'Keep saving over the session, every 30 seconds' : 'Save a session first';
             byId('saveBtn').disabled = !!sessionState.busy || !currentAgents.length;
             byId('loadBtn').disabled = !!sessionState.busy;
+            const loadFromEmpty = byId('emptyLoadBtn');
+            if (loadFromEmpty) loadFromEmpty.disabled = !!sessionState.busy;
             byId('endBtn').disabled = !!sessionState.busy || !sessionState.name;
             const name = byId('sessionText');
             name.textContent = sessionState.name ? `Session: ${sessionState.name}` : 'Unsaved Session';
@@ -1896,7 +1834,7 @@
                 const on = !!agent?.view_on;
                 if (eye.dataset.on !== String(on)) {
                     eye.dataset.on = String(on);
-                    eye.innerHTML = on ? EYE : EYE_OFF;
+                    eye.innerHTML = on ? EYE : EYE_OFF + ' Show view';
                     eye.title = on ? 'Hide view' : 'Show view';
                     eye.classList.toggle('on', on);
                 }

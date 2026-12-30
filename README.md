@@ -1,26 +1,60 @@
-# Mindcraft · WebGL & RTS controls
+![MineCARTS, a brain in a minecart overlooking a marked route through the hills](src/mindcraft/public/minecarts.webp)
 
-Give an agent a goal in chat, watch it work from above, then take manual control to guide it through a tricky spot. This fork of [Mindcraft](https://github.com/mindcraft-bots/mindcraft) adds a WebGL first-person camera and an interactive RTS view to the existing agent card. Camera movements and mouse orders run without LLM calls.
+# MineCARTS — A Mindcraft Fork
 
-**[Install this fork](#install-and-run)** · **[Camera controls](#camera-controls)** · **[中文说明](#中文说明)**
+**Play Minecraft Java Edition by telling AI agents what to do.** Watch through their eyes, scout from above, and take control with a click when you need a precise move.
 
-![Manual RTS control with the agent's planned route in cyan and a gold ring on the destination](docs/rts-view.png)
+[Quick start](#install-and-run) · [Camera controls](#camera-controls) · [中文说明](#中文说明) · [Model setup](#model-customization) · [Credits](#credits)
 
-*Captured in Chrome on a local Minecraft Java 1.20.1 test server.*
+| First person · FPV | Strategy view · RTS |
+| :--- | :--- |
+| [![First-person view of a mushroom forest](docs/fpv-view.webp)](docs/fpv-view.webp) | [![Overhead view of a village with a cyan path and a gold target](docs/rts-view.png)](docs/rts-view.png) |
+| See the terrain and check your agent’s work up close. | Pick a destination, follow a player or target a mob. |
+
+## Your first order
+
+> Collect 8 oak logs, then wait where you are.
+
+1. Send the request on an agent’s card. Open **History** to see its replies and actions, or **Inventory** to check how many logs it has.
+2. Click **Show view** if the camera is closed. Switch from **FPV** to **RTS** to find a clear route through the trees.
+3. Click **Auto** to take manual control. Right-click a patch of ground and watch the cyan path lead to the gold ring. Click **Manual** to return to chat.
+
+Taking control interrupts the current action. An active goal can resume in Auto. Send one-off requests again if you interrupted them. Camera movements and direct mouse orders run without a model call.
+
+MineCARTS is an independently maintained fork of [Mindcraft](https://github.com/mindcraft-bots/mindcraft). Mindcraft provides the agent runtime, skills and model integrations. MineCARTS adds the browser-based WebGL cameras and interactive RTS controls so you can play alongside your agents.
+
+## Install and run
+
+You’ll need [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc), [Node.js](https://nodejs.org/) with npm and a [supported model](#model-customization). The inherited setup supports Java Edition versions up to 1.21.11. The browser controls have been tested locally with 1.20.1 and Node.js 22.
+
+```bash
+git clone https://github.com/Bite-Su/minecarts-ai.git
+cd minecarts-ai
+npm install
+```
+
+1. Copy `keys.example.json` to `keys.json` and fill in the key for your provider. Set `model` in [andy.json](andy.json) to match. The default profile uses OpenAI. Local models such as Ollama can run without a provider key.
+2. Open a Java world to LAN on port `55916`. For a different server, edit `host`, `port` and `auth` in [settings.js](settings.js). See [online servers](#online-servers).
+3. Run `npm start` in the project folder and open [MindServer](http://localhost:8080). The default agent is **andy**. Use **New agent** to add another, or **Load** to resume a saved session.
+
+On Windows, select the native build tools in the Node.js installer if prompted. For native module problems on macOS, see the [FAQ](FAQ.md#common-issues). Node.js 24 and newer can have compatibility issues with native dependencies.
+
+> [!CAUTION]
+> Keep `allow_insecure_coding` disabled on public servers. Enabling this setting lets the model write and execute code on your computer. The sandbox can still be vulnerable to prompt injection.
 
 ## Camera controls
 
-Open MindServer at `http://localhost:8080` (or your configured `mindserver_port`). Once an agent joins the world, click the **eye** on its card. Choose **FPV** for first person or **RTS** for the overhead camera. Both cameras support fullscreen.
+Open MindServer at `http://localhost:8080` (or your configured `mindserver_port`). Once an agent joins the world, click **Show view** on its card if the camera is closed. Choose **FPV** for first person or **RTS** for the overhead camera. Both cameras support fullscreen.
 
 **Updating an existing checkout?** Run `npm install` in the project directory, restart MindServer and refresh the page. The installer builds matching block models and textures locally for newer Java 1.21 releases. This fixes white question marks on blocks like leaf litter, wildflowers and pale oak. Chests, signs and copper golem statues use simplified static models. Sign text is omitted.
 
-### Sky and view distance (P2.3)
+### Sky and view distance
 
 Both WebGL cameras use antialiasing, high-DPI scaling and soft terrain shadows. They load nearby terrain first, up to a view distance of 8 chunks (15 × 15 columns). The server and the bot's `bot_view_distance` can limit that range.
 
 FPV blends distant terrain into the horizon. In the Overworld, clouds drift across the sky while the sun, moon, stars and shadows follow the game clock. RTS hides the sky and keeps the ground brighter at night for targeting.
 
-### Give orders in RTS (P2.1)
+### Give orders in RTS
 
 Hover to read a block's name and coordinates. Left-click a block or entity to select it. Click **Auto** to switch to **Manual** and take control. This interrupts the current action and pauses chat responses and autonomous goals. Enabled self-preservation and self-defense can still interrupt an order.
 
@@ -48,17 +82,24 @@ Click the scene to return keyboard focus after typing. The green ring marks the 
 
 ## 中文说明
 
-这个 Fork 在原有 Agent 卡片里加入了 WebGL 第一人称和 RTS 俯视操控。打开 MindServer，点击眼睛显示画面，右上角的 **FPV / RTS** 可以切换视角。调整镜头和鼠标下令都直接在游戏中执行，无需调用大模型。
+**MineCARTS 让你用自然语言指挥 AI 玩 Minecraft Java 版。** 它是 [Mindcraft](https://github.com/mindcraft-bots/mindcraft) 的独立维护分支，沿用上游的 Agent、技能和模型接口，新增浏览器 WebGL 第一人称画面和 RTS 俯视操控。
+
+### 第一次游玩
+
+1. 按[安装步骤](#install-and-run)克隆仓库并运行 `npm install`。将 `keys.example.json` 复制为 `keys.json`，填写所用服务的密钥，在 `andy.json` 里选择对应的模型。
+2. 把 Java 版世界开放到局域网，端口填 `55916`。加入已有服务器时，在 `settings.js` 配置 `host`、`port` 和 `auth`。在项目目录运行 `npm start`，打开 [MindServer](http://localhost:8080)。
+3. 等 Agent 进入世界，在它的卡片里发送“收集 8 个橡木原木，收集够了就原地等我”。展开 **History** 查看回复和动作，在 **Inventory** 检查进度。
+4. 如果画面处于关闭状态，点击 **Show view**。用 **FPV** 看细节，切到 **RTS** 俯瞰周围。调整镜头和鼠标下令都无需调用大模型。
 
 **从旧版升级时**，请在项目目录运行 `npm install`，重启 MindServer 并刷新页面。安装脚本会在本地生成新版 Java 1.21 的方块模型和配套贴图，修复落叶、野花、苍白橡木等显示为白色问号的问题。箱子、告示牌和铜傀儡雕像使用简化静态模型，告示牌暂不显示文字。
 
-### 天空和视距（P2.3）
+### 天空和视距
 
 两种 WebGL 视角都支持抗锯齿、高分屏适配和柔和的地形阴影。地形从近到远加载，视距上限为 8 个区块（15 × 15 列），实际范围受服务器和 Agent 的 `bot_view_distance` 限制。
 
 第一人称的远景雾会随地形加载逐渐向外推移。主世界的天空、方形日月、星空和阴影跟随游戏时间变化，方块云缓慢飘动。RTS 隐藏天空，夜间会提高地面亮度，方便选中目标。
 
-### RTS 鼠标指挥（P2.1）
+### RTS 鼠标指挥
 
 进入 **RTS** 后，悬停查看方块名称和坐标，左键选中方块或实体。点击底部的 **Auto** 切换到 **Manual**。接管会中断当前动作，暂停聊天回复和自主目标。已开启的自保和自卫仍可打断手动指令。
 
@@ -77,67 +118,6 @@ Click the scene to return keyboard focus after typing. The green ring marks the 
 
 镜头默认跟随 Agent。绿色圆环标记位置，名字旁的箭头表示朝向。按 **WASD** 或用鼠标左键、中键拖动平移，**Q / E** 每次旋转 45°，滚轮缩放，**空格** 或底部 **Follow** 让镜头重新跟随 Agent。镜头中心最远可离开 Agent 88 格，拉远镜头或地形仍在加载时可平移的范围会相应缩小。遇到屋顶或山体遮挡时可切回第一人称。浏览器回退到 JPEG 预览时仅提供第一人称画面。
 
----
-
-## About Mindcraft
-
-The original Mindcraft project provides the agents, skills and model integrations. Its project links and setup guide follow below.
-
-<h1 align="center">
-  <a href="https://trendshift.io/repositories/14816" target="_blank"><img src="https://trendshift.io/api/badge/repositories/14816" alt="mindcraft-bots%2Fmindcraft | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
-</h1>
-
-<p align="center">Crafting minds for Minecraft with LLMs and <a href="https://prismarinejs.github.io/mineflayer/#/">Mineflayer!</a></p>
-
-<p align="center">
-  <a href="https://github.com/mindcraft-bots/mindcraft/blob/main/FAQ.md">FAQ</a> | 
-  <a href="https://discord.gg/mp73p35dzC">Discord Support</a> | 
-  <a href="https://www.youtube.com/watch?v=gRotoL8P8D8">Video Tutorial</a> | 
-  <a href="https://kolbynottingham.com/mindcraft/">Blog Post</a> | 
-  <a href="https://mindcraft-minecollab.github.io/index.html">Paper Website</a> | 
-  <a href="#minecollab">MineCollab</a>
-</p>
-
-> [!Caution]
-Do not connect this bot to public servers with coding enabled. This project allows an LLM to write/execute code on your computer. The code is sandboxed, but still vulnerable to injection attacks. Code writing is disabled by default, you can enable it by setting `allow_insecure_coding` to `true` in `settings.js`. Ye be warned.
-
-# Getting Started
-## Requirements
-
-- [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc) (up to v1.21.11, recommend v1.21.6)
-- [Node.js Installed](https://nodejs.org/) (Node v18 or v20 LTS recommended. Node v24+ may cause issues with native dependencies)
-- At least one API key from a supported API provider. See [supported APIs](#model-customization). OpenAI is the default.
-
-> [!Important]
-> If installing node on windows, ensure you check `Automatically install the necessary tools`
->
-> If you encounter `npm install` errors on macOS, see the [FAQ](FAQ.md#common-issues) for troubleshooting native module build issues
-
-## Install and Run
-
-1. Make sure you have the requirements above.
-
-2. Clone this fork to get both cameras. You can also [download the develop branch as a ZIP](https://github.com/Bite-Su/mindcraft/archive/refs/heads/develop.zip).
-
-   ```bash
-   git clone https://github.com/Bite-Su/mindcraft.git
-   cd mindcraft
-   ```
-
-3. Rename `keys.example.json` to `keys.json` and fill in your API keys (you only need one). The desired model is set in `andy.json` or other profiles. For other models refer to the table below.
-
-4. In terminal/command prompt, run `npm install` from the installed directory
-
-5. Start a minecraft world and open it to LAN on localhost port `55916`
-
-6. Run `node main.js` from the installed directory
-
-7. Open `http://localhost:8080` and try the [camera controls](#camera-controls) on a connected agent.
-
-If you encounter issues, check the [FAQ](https://github.com/mindcraft-bots/mindcraft/blob/main/FAQ.md) or find support on [discord](https://discord.gg/mp73p35dzC). We are currently not very responsive to github issues. To run tasks please refer to [Minecollab Instructions](minecollab.md#installation)
-
-
-# Configuration
 ## Model Customization
 
 You can configure project details in `settings.js`. [See file.](settings.js)
@@ -145,7 +125,7 @@ You can configure project details in `settings.js`. [See file.](settings.js)
 You can configure the agent's name, model, and prompts in their profile like `andy.json`. The model can be specified with the `model` field, with values like `model: "gemini-2.5-pro"`. You will need the correct API key for the API provider you choose. See all supported APIs below.
 
 <details>
-<summary><strong>⭐ VIEW SUPPORTED APIs ⭐</strong></summary>
+<summary><strong>Supported model providers and key names</strong></summary>
 
 | API Name | Config Variable| Docs |
 |------|------|------|
@@ -172,10 +152,11 @@ You can configure the agent's name, model, and prompts in their profile like `an
 
 For more comprehensive model configuration and syntax, see [Model Specifications](#model-specifications).
 
-For local models we support [ollama](https://ollama.com/) and we provide our own finetuned models for you to use. 
-To install our models, install ollama and run the following terminal command:
+To use the upstream Andy model locally, install [Ollama](https://ollama.com/) and download the models used by the [Andy profile](profiles/andy-4.json).
+
 ```bash
-ollama pull sweaterdog/andy-4:micro-q8_0 && ollama pull embeddinggemma
+ollama pull sweaterdog/andy-4:micro-q8_0
+ollama pull embeddinggemma
 ```
 
 ## Online Servers
@@ -218,7 +199,7 @@ When running in docker, if you want the bot to join your local minecraft server,
 
 To connect to an unsupported minecraft version, you can try to use [viaproxy](services/viaproxy/README.md)
 
-# Bot Profiles
+## Bot Profiles
 
 Bot profiles are json files (such as `andy.json`) that define:
 
@@ -226,7 +207,7 @@ Bot profiles are json files (such as `andy.json`) that define:
 2. Prompts used to influence the bot's behavior.
 3. Examples help the bot perform tasks.
 
-## Model Specifications
+### Model Specifications
 
 LLM models can be specified simply as `"model": "gpt-5.4"`, or more specifically with `"{api}/{model}"`, like `"openrouter/google/gemini-2.5-pro"`. See all supported APIs [here](#model-customization).
 
@@ -264,7 +245,7 @@ The `model` field can be a string or an object. A model object must specify an `
 
 All apis have default models and urls, so those fields are optional. The `params` field is optional and can be used to specify additional parameters for the model. It accepts any key-value pairs supported by the api. Is not supported for embedding models.
 
-## Embedding Models
+### Embedding Models
 
 Embedding models are used to embed and efficiently select relevant examples for conversation and coding.
 
@@ -272,26 +253,24 @@ Supported Embedding APIs: `openai`, `google`, `replicate`, `huggingface`, `novit
 
 If you try to use an unsupported model, then it will default to a simple word-overlap method. Expect reduced performance. We recommend using supported embedding APIs.
 
-## Voice Synthesis Models
+### Voice Synthesis Models
 
 Voice synthesis models are used to narrate bot responses and specified with `speak_model`. This field is parsed differently than other models and only supports strings formatted as `"{api}/{model}/{voice}"`, like `"openai/tts-1/echo"`. We only support `openai` and `google` for voice synthesis.
 
-## Specifying Profiles via Command Line
+### Specifying Profiles via Command Line
 
-By default, the program will use the profiles specified in `settings.js`. You can specify one or more agent profiles using the `--profiles` argument: `node main.js --profiles ./profiles/andy.json ./profiles/jill.json`
+By default, the program uses the profiles in `settings.js`. To choose profiles for one session, run `node main.js --profiles ./andy.json ./profiles/gemini.json`.
 
 
-# Contributing
+## Contributing
 
-We welcome contributions to the project! We are generally less responsive to github issues, and more responsive to pull requests. Join the [discord](https://discord.gg/mp73p35dzC) for more active support and direction.
+For changes to the cameras, RTS controls or player interface, target the `develop` branch of [MineCARTS](https://github.com/Bite-Su/minecarts-ai). Include the Minecraft version, how to try your change and the tests you ran. Review generated code before submitting it.
 
-While AI generated code is allowed, please vet it carefully. Submitting tons of sloppy code and documentation actively harms development.
-
-## Patches
+### Patches
 
 Some of the node modules that we depend on have bugs in them. To add a patch, change your local node module file and run `npx patch-package [package-name]`
 
-## Testing
+### Testing
 
 None of the testing needs a model or an API key. There are two test suites, which say whether something is broken, and the challenges, which measure how well the bots get around, collect and fight.
 
@@ -308,12 +287,21 @@ To message a running agent from the terminal, use `node tests/talk.js <agent> "<
 
 Bots use commands by ending a response with a code block labeled `command` that holds JSON, like `{"name": "collectBlocks", "params": {"type": "oak_log", "num": 10}}`. Only these blocks run, so a bot can mention a command in its message without using it. Players type commands the short way, `!collectBlocks("oak_log", 10)`, with the arguments in the order the params are listed in `src/agent/commands`.
 
-## Development Team
-Thanks to all who contributed to the project, especially the official development team: [@MaxRobinsonTheGreat](https://github.com/MaxRobinsonTheGreat), [@kolbytn](https://github.com/kolbytn), [@icwhite](https://github.com/icwhite), [@Sweaterdog](https://github.com/Sweaterdog), [@Ninot1Quyi](https://github.com/Ninot1Quyi), [@riqvip](https://github.com/riqvip), [@uukelele](https://github.com/uukelele), [@mrelmida](https://github.com/mrelmida)
+## Credits
+
+**MineCARTS** is maintained by [Bite-Su](https://github.com/Bite-Su). The project builds on [Mindcraft](https://github.com/mindcraft-bots/mindcraft) by Kolby Nottingham and contributors, and on [Mineflayer](https://github.com/PrismarineJS/mineflayer). The original copyright notice and [MIT license](LICENSE) apply.
+
+Mindcraft resources · [Project blog](https://kolbynottingham.com/mindcraft/) · [Video tutorial](https://www.youtube.com/watch?v=gRotoL8P8D8) · [Discord](https://discord.gg/mp73p35dzC) · [MineCollab](#minecollab)
+
+### Mindcraft development team
+
+Thanks to the original team, including [@MaxRobinsonTheGreat](https://github.com/MaxRobinsonTheGreat), [@kolbytn](https://github.com/kolbytn), [@icwhite](https://github.com/icwhite), [@Sweaterdog](https://github.com/Sweaterdog), [@Ninot1Quyi](https://github.com/Ninot1Quyi), [@riqvip](https://github.com/riqvip), [@uukelele](https://github.com/uukelele), [@mrelmida](https://github.com/mrelmida)
 
 
-## Citation:
-This work is published in the paper [Collaborating Action by Action: A Multi-agent LLM Framework for Embodied Reasoning](https://arxiv.org/abs/2504.17950). Please use this citation if you use this project in your research:
+### Mindcraft research
+
+The upstream team describes Mindcraft in [Collaborating Action by Action: A Multi-agent LLM Framework for Embodied Reasoning](https://arxiv.org/abs/2504.17950). If you build on their research, please cite the original paper.
+
 ```
 @article{mindcraft2025,
   title = {Collaborating Action by Action: A Multi-agent LLM Framework for Embodied Reasoning},
@@ -324,8 +312,8 @@ This work is published in the paper [Collaborating Action by Action: A Multi-age
 }
 ```
 
-## Contributors
+### Mindcraft contributors
 
 Thanks to everyone who has submitted issues on and off Github, made suggestions, and generally helped make this a better project.
 
-![Contributors](https://contrib.rocks/image?repo=mindcraft-bots/mindcraft)
+![Mindcraft contributors](https://contrib.rocks/image?repo=mindcraft-bots/mindcraft)

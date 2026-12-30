@@ -1,0 +1,100 @@
+:root {
+    color-scheme: dark;
+    --bg: #0c111b;
+    --panel: #131d2c;
+    --panel-2: #1c293c;
+    --panel-3: #26364b;
+    --line: #30435a;
+    --text: #f2f6fa;
+    --muted: #b1c2d5;
+    --faint: #879cb5;
+    --green: #80efb7;
+    --green-dark: #23775c;
+    --red: #ff9385;
+    --red-dark: #a8343c;
+    --amber: #f6c56d;
+    --blue: #86cfff;
+    --health: #e0574f;
+    --food: #c98a3d;
+    --radius: 10px;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    padding: 9px 20px;
+    background: #101927;
+    border-bottom: 1px solid var(--line);
+}
+
+header h1 { margin: 0; font-size: 16px; font-weight: 650; }
+header .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    color: var(--text);
+    background: transparent;
+    text-decoration: none;
+    text-align: left;
+    font: 800 23px/1.1 system-ui, sans-serif;
+    letter-spacing: -0.04em;
+}
+.brand img { width: 46px; height: 46px; }
+.brand strong { color: var(--green); font-weight: inherit; }
+.brand small {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font: 500 11px/1.15 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+}
+
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
+.dot.on { background: var(--green); box-shadow: 0 0 8px #80efb740; }
+
+/* The three record views share the session switcher and text size controls. */
+.tabs { display: flex; padding: 3px; gap: 2px; background: var(--bg); border-radius: 8px; }
+.tabs a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 6px; }
+.tabs a:hover { background: var(--panel-2); color: var(--text); }
+.tabs a[aria-current="page"] { background: var(--panel-3); color: var(--green); font-weight: 650; }
+header .status { display: flex; align-items: center; margin-left: auto; }
+#sessionPick {
+    font: inherit;
+    font-size: 13px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 8px;
+    max-width: 28ch;
+}
+#sessionPick.unsaved { color: var(--amber); }
+.pick-label { color: var(--muted); font-size: 13px; margin-right: -8px; }
+.size { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.size button {
+    font: inherit;
+    padding: 4px 9px;
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    color: var(--muted);
+    cursor: pointer;
+}
+.size button:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+.size button:disabled { opacity: 0.4; cursor: default; }
+.size #sizeNow { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 720px) {
+    header { padding: 8px 12px; gap: 8px 12px; }
+    header .brand { font-size: 20px; gap: 7px; }
+    .brand img { width: 38px; height: 38px; }
+    .tabs { width: 100%; }
+    .tabs a { padding: 6px 4px; flex: 1; text-align: center; font-size: 13px; }
+    .pick-label { margin-right: -5px; }
+    #sessionPick { flex: 1; min-width: 0; }
+    header .status { position: absolute; right: 12px; top: 24px; }
+}
