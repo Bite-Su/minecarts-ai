@@ -4,6 +4,7 @@ import { getVersion, supportedVersions } from 'prismarine-viewer/viewer/lib/vers
 import { Vec3 } from 'vec3';
 import { createRtsCamera } from './rts_camera.js';
 import { createViewLighting, viewPixelRatio } from './view_quality.js';
+import { createViewRange } from './view_range.js';
 
 // Prismarine's entity models expect THREE to be available globally.
 globalThis.THREE = THREE;
@@ -21,8 +22,10 @@ export function createWorldView(box, ready, fail, sendOrder) {
     }
     box.append(canvas);
     const lighting = createViewLighting(viewer, renderer);
+    const range = createViewRange();
     const rts = createRtsCamera(viewer, box, sendOrder);
     const worker = viewer.world.workers[0];
+    const meshFocus = new THREE.Vector3(Infinity, Infinity, Infinity);
     const fps = document.createElement('span');
     fps.className = 'view-fps';
     box.parentElement.querySelector('.view-ctl').prepend(fps);
@@ -50,6 +53,9 @@ export function createWorldView(box, ready, fail, sendOrder) {
     worker.addEventListener('message', ({ data }) => {
         if (data.type === 'geometry') {
             lighting.sectionChanged(data.key);
+            const { sx, sz } = data.geometry;
+            const key = `${sx - 8},${sz - 8}`;
+            if (viewer.world.loadedChunks[key]) range.add(key);
             hasGeometry = true;
         }
     });
@@ -58,8 +64,9 @@ export function createWorldView(box, ready, fail, sendOrder) {
             viewer.update();
             const seconds = Math.min(0.1, (now - previousFrame) / 1000);
             previousFrame = now;
-            const camera = rts.update(seconds);
-            lighting.update(camera, now);
+            const radius = range.update(viewer.camera.position, seconds);
+            const camera = rts.update(seconds, radius);
+            lighting.update(camera, now, radius, rts.center);
             renderer.render(viewer.scene, camera);
             if (!started && hasGeometry && viewer.world.material.map?.image) {
                 started = true;
@@ -84,6 +91,8 @@ export function createWorldView(box, ready, fail, sendOrder) {
             switch (event) {
                 case 'version': {
                     rts.reset();
+                    range.reset();
+                    meshFocus.set(Infinity, Infinity, Infinity);
                     hasGeometry = false;
                     // Chunk IDs must be decoded with the server version, even if
                     // the closest available texture atlas is from an older patch.
@@ -92,7 +101,17 @@ export function createWorldView(box, ready, fail, sendOrder) {
                     if (assets !== data) worker.postMessage({ type: 'version', version: data });
                     break;
                 }
-                case 'position': viewer.setFirstPersonCamera(data.pos, data.yaw, data.pitch); break;
+                case 'environment':
+                    lighting.sync(data, performance.now());
+                    range.setDistance(data.distance);
+                    break;
+                case 'position':
+                    if (meshFocus.distanceToSquared(data.pos) >= 64) {
+                        meshFocus.copy(data.pos);
+                        worker.postMessage({ type: 'focus', pos: data.pos });
+                    }
+                    viewer.setFirstPersonCamera(data.pos, data.yaw, data.pitch);
+                    break;
                 case 'entity': {
                     viewer.updateEntity(data);
                     rts.receive(event, data);
@@ -101,7 +120,10 @@ export function createWorldView(box, ready, fail, sendOrder) {
                 case 'route':
                 case 'control': rts.receive(event, data); break;
                 case 'loadChunk': viewer.addColumn(data.x, data.z, data.chunk); break;
-                case 'unloadChunk': viewer.removeColumn(data.x, data.z); break;
+                case 'unloadChunk':
+                    range.remove(data.x, data.z);
+                    viewer.removeColumn(data.x, data.z);
+                    break;
                 case 'blockUpdate': {
                     const { x, y, z } = data.pos;
                     viewer.setBlockStateId(new Vec3(x, y, z), data.stateId);

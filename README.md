@@ -14,7 +14,11 @@ Open MindServer at `http://localhost:8080` (or your configured `mindserver_port`
 
 **Updating an existing checkout?** Run `npm install` in the project directory, restart MindServer and refresh the page. The installer builds matching block models and textures locally for newer Java 1.21 releases. This fixes white question marks on blocks like leaf litter, wildflowers and pale oak. Chests, signs and copper golem statues use simplified static models. Sign text is omitted.
 
-Both WebGL cameras use antialiasing, high-DPI scaling and soft terrain shadows. FPV adds distance fog. RTS keeps the terrain clear when zoomed out.
+### Sky and view distance (P2.3)
+
+Both WebGL cameras use antialiasing, high-DPI scaling and soft terrain shadows. They load nearby terrain first, up to a view distance of 8 chunks (15 × 15 columns). The server and the bot's `bot_view_distance` can limit that range.
+
+FPV blends distant terrain into the horizon. In the Overworld, clouds drift across the sky while the sun, moon, stars and shadows follow the game clock. RTS hides the sky and keeps the ground brighter at night for targeting.
 
 ### Give orders in RTS (P2.1)
 
@@ -40,7 +44,7 @@ Only one page can control an agent at a time. Other viewers see **In use** and c
 | **Mouse wheel** | Zoom in or out |
 | **Space** or **Follow** | Center the camera on the agent and resume following |
 
-Click the scene to return keyboard focus after typing. The green ring marks the agent's feet. The arrow beside its name shows its facing direction. Panning is limited to 40 blocks per axis around the agent. Roofs and terrain can block the view. Use FPV indoors or underground. If WebGL or the world stream is unavailable, that browser falls back to a first-person JPEG preview.
+Click the scene to return keyboard focus after typing. The green ring marks the agent's feet. The arrow beside its name shows its facing direction. Pan up to 88 blocks from the agent. Zooming out or waiting for terrain to load reduces the available range. Roofs and terrain can block the view. Use FPV indoors or underground. If WebGL or the world stream is unavailable, that browser falls back to a first-person JPEG preview.
 
 ## 中文说明
 
@@ -48,7 +52,11 @@ Click the scene to return keyboard focus after typing. The green ring marks the 
 
 **从旧版升级时**，请在项目目录运行 `npm install`，重启 MindServer 并刷新页面。安装脚本会在本地生成新版 Java 1.21 的方块模型和配套贴图，修复落叶、野花、苍白橡木等显示为白色问号的问题。箱子、告示牌和铜傀儡雕像使用简化静态模型，告示牌暂不显示文字。
 
-两种 WebGL 视角都支持抗锯齿、高分屏适配和柔和的地形阴影。第一人称加入远景雾，RTS 拉远时保留地形细节。
+### 天空和视距（P2.3）
+
+两种 WebGL 视角都支持抗锯齿、高分屏适配和柔和的地形阴影。地形从近到远加载，视距上限为 8 个区块（15 × 15 列），实际范围受服务器和 Agent 的 `bot_view_distance` 限制。
+
+第一人称的远景雾会随地形加载逐渐向外推移。主世界的天空、方形日月、星空和阴影跟随游戏时间变化，方块云缓慢飘动。RTS 隐藏天空，夜间会提高地面亮度，方便选中目标。
 
 ### RTS 鼠标指挥（P2.1）
 
@@ -67,7 +75,7 @@ Click the scene to return keyboard focus after typing. The green ring marks the 
 
 ### 镜头操作
 
-镜头默认跟随 Agent。绿色圆环标记位置，名字旁的箭头表示朝向。按 **WASD** 或用鼠标左键、中键拖动平移，**Q / E** 每次旋转 45°，滚轮缩放，**空格** 或底部 **Follow** 让镜头重新跟随 Agent。镜头每个水平轴最多平移 40 格，遇到屋顶或山体遮挡时可切回第一人称。浏览器回退到 JPEG 预览时仅提供第一人称画面。
+镜头默认跟随 Agent。绿色圆环标记位置，名字旁的箭头表示朝向。按 **WASD** 或用鼠标左键、中键拖动平移，**Q / E** 每次旋转 45°，滚轮缩放，**空格** 或底部 **Follow** 让镜头重新跟随 Agent。镜头中心最远可离开 Agent 88 格，拉远镜头或地形仍在加载时可平移的范围会相应缩小。遇到屋顶或山体遮挡时可切回第一人称。浏览器回退到 JPEG 预览时仅提供第一人称画面。
 
 ---
 

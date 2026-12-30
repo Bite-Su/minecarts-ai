@@ -2,10 +2,59 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
 import { Vec3 } from 'vec3';
-import { Vector3 } from 'three';
-import { attachWorldStream } from '../../src/agent/vision/world_stream.js';
+import { AmbientLight, Color, DirectionalLight, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { attachWorldStream, viewDistance } from '../../src/agent/vision/world_stream.js';
 import { attachViewer, wantsJpeg } from '../../src/mindcraft/viewer_bridge.js';
 import { blockAtHit } from '../../src/mindcraft/rts_orders.js';
+import { createViewRange } from '../../src/mindcraft/view_range.js';
+import { createSky } from '../../src/mindcraft/sky.js';
+
+test('view distance follows the lower of the server, client and browser limits', () => {
+    const bot = { settings: { viewDistance: 'far' }, game: { serverViewDistance: 12 } };
+    assert.equal(viewDistance(bot), 8);
+    bot.settings.viewDistance = 6;
+    assert.equal(viewDistance(bot), 6);
+    bot.game.serverViewDistance = 3;
+    assert.equal(viewDistance(bot), 3);
+});
+
+test('fog reveals arriving terrain progressively and contracts on unload and reset', () => {
+    const range = createViewRange();
+    range.setDistance(8);
+    const position = { x: -8, z: 8 };
+    for (let x = -8; x <= 6; x++) {
+        for (let z = -7; z <= 7; z++) range.add(`${x * 16},${z * 16}`);
+    }
+    const first = range.update(position, 0.1);
+    const full = range.update(position, 2);
+    assert.ok(first < full && full > 100);
+    range.remove(-64, 0);
+    assert.ok(range.update(position, 0) <= 40);
+    range.add('-64,0');
+    assert.equal(range.update(position, 2), full);
+    range.reset();
+    assert.ok(range.update(position, 2) < 16);
+});
+
+test('a frozen clock keeps the sun still and RTS retains light at midnight', () => {
+    const scene = new Scene();
+    scene.background = new Color();
+    const ambientLight = new AmbientLight();
+    const sky = createSky({ scene, ambientLight, directionalLight: new DirectionalLight(), camera: new PerspectiveCamera() });
+    sky.sync({ time: 6000, running: false, dimension: 'overworld' }, 0);
+    const noon = sky.update(0, false).clone();
+    assert.ok(noon.y > 0.9);
+    assert.deepEqual(sky.update(1500, false), noon);
+    sky.sync({ time: 6000, running: true, dimension: 'overworld' }, 1500);
+    assert.ok(sky.update(2500, false).x < noon.x);
+    sky.sync({ time: 18000, running: false, dimension: 'overworld' }, 3000);
+    sky.update(3000, false);
+    const midnight = ambientLight.intensity;
+    assert.equal(scene.children[0].visible, true);
+    sky.update(3000, true);
+    assert.equal(scene.children[0].visible, false);
+    assert.ok(ambientLight.intensity > midnight);
+});
 
 test('picking a face on a chunk boundary chooses the block behind the face', () => {
     const point = new Vector3(-16, -60.2, 0.5);
@@ -18,8 +67,10 @@ test('picking a face on a chunk boundary chooses the block behind the face', () 
 test('late viewers receive their own snapshot and share one live bot subscription', async () => {
     const socket = new EventEmitter();
     const routes = [];
+    const environments = [];
     const bot = Object.assign(new EventEmitter(), {
         username: 'Test', version: '1.20.1', entities: {},
+        time: { timeOfDay: 12000, doDaylightCycle: false },
         entity: { position: new Vec3(0, -60, 0), yaw: 0, pitch: 0 },
         world: {
             getColumnAt(pos) {
@@ -31,6 +82,7 @@ test('late viewers receive their own snapshot and share one live bot subscriptio
     socket.on('world-data', (event, data, target) => {
         if (event === 'loadChunk') socket.emit('column', data.chunk, target);
         if (event === 'route') routes.push({ data, target });
+        if (event === 'environment') environments.push({ ...data, target });
     });
     const first = once(socket, 'column');
     socket.emit('watch-world', 'first');
@@ -42,6 +94,12 @@ test('late viewers receive their own snapshot and share one live bot subscriptio
     assert.deepEqual(await second, ['central column', 'second']);
     assert.equal(bot.listenerCount('move'), 1);
     assert.equal(bot.listenerCount('entitySpawn'), 1);
+    assert.equal(bot.listenerCount('time'), 1);
+    bot.time.timeOfDay = 18000;
+    bot.emit('time');
+    assert.deepEqual(environments.map(e => [e.time, e.target]), [
+        [12000, undefined], [12000, 'second'], [18000, undefined],
+    ]);
     path.shift();
     bot.emit('move');
     bot.emit('move');
@@ -57,6 +115,9 @@ test('late viewers receive their own snapshot and share one live bot subscriptio
     const position = new Vec3(0, -61, 0);
     bot.emit('blockUpdate', { position }, { stateId: 15 });
     assert.deepEqual(await update, ['blockUpdate', { pos: position, stateId: 15 }, undefined]);
+    const unload = once(socket, 'world-data');
+    bot.emit('chunkColumnUnload', position);
+    assert.deepEqual(await unload, ['unloadChunk', { x: 0, z: 0 }, undefined]);
     socket.emit('unwatch-world', 'second');
     assert.deepEqual(bot.eventNames(), []);
 });

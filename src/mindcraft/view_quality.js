@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createSky } from './sky.js';
 
 // Keep small, high-DPI cards sharp without multiplying the cost of fullscreen
 // rendering. Always draw at least one device pixel per CSS pixel.
@@ -38,13 +39,23 @@ function centroidUVs(shader) {
 }
 
 export function createViewLighting(viewer, renderer) {
-    const { scene, ambientLight, directionalLight: sun, world } = viewer;
-    if (renderer.capabilities.isWebGL2) world.material.onBeforeCompile = centroidUVs;
-    ambientLight.color.setHex(0xdee8ff);
-    ambientLight.intensity = 0.72;
-    sun.color.setHex(0xfff2d6);
-    sun.intensity = 0.48;
-    scene.background.setHex(0xb6d9ff);
+    const { scene, directionalLight: sun, world } = viewer;
+    const sky = createSky(viewer);
+    const edge = { value: new THREE.Vector3() };
+    world.material.onBeforeCompile = shader => {
+        if (renderer.capabilities.isWebGL2) centroidUVs(shader);
+        // Standard fog measures view-space Z. Use ground distance instead
+        // so terrain blends at the same radius even in a wide viewport.
+        shader.uniforms.viewEdge = edge;
+        shader.vertexShader = `uniform vec3 viewEdge;\n` + shader.vertexShader.replace(
+            '#include <fog_vertex>', `
+            vec2 ground = (modelMatrix * vec4(transformed, 1.0)).xz;
+            float range = distance(ground, viewEdge.xy);
+            fogDepth = isOrthographic
+                ? 1024.0 + 1024.0 * (range - viewEdge.z + 9.0) / 9.0
+                : range;`,
+        );
+    };
     scene.fog = new THREE.Fog(scene.background, 24, 54);
     scene.add(sun.target);
 
@@ -59,7 +70,7 @@ export function createViewLighting(viewer, renderer) {
     sun.shadow.camera.updateProjectionMatrix();
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.5 });
     world.material.shadowSide = THREE.DoubleSide;
-    const offset = new THREE.Vector3(-39, 69, 32);
+    const previousDirection = new THREE.Vector3();
     let dirty = true;
     let nextShadow = 0;
     let atlas;
@@ -73,7 +84,7 @@ export function createViewLighting(viewer, renderer) {
         mesh.customDepthMaterial = depth;
     }
 
-    function update(camera, now) {
+    function update(camera, now, radius, center) {
         const map = world.material.map;
         if (map?.image && map !== atlas) {
             atlas?.dispose();
@@ -83,28 +94,33 @@ export function createViewLighting(viewer, renderer) {
             depth.needsUpdate = true;
             dirty = true;
         }
-        // The orthographic camera sits 512 blocks away for projection.
-        // Apply distance fog only to the first-person camera.
-        scene.fog.near = camera.isOrthographicCamera ? 1024 : 24;
-        scene.fog.far = camera.isOrthographicCamera ? 2048 : 54;
+        const overhead = camera.isOrthographicCamera;
+        const direction = sky.update(now, overhead);
+        const eye = viewer.camera.position;
+        edge.value.set(eye.x, eye.z, radius);
+        scene.fog.color.copy(scene.background);
+        // RTS projects from 512 blocks away. Keep regular fog off overlays.
+        scene.fog.near = overhead ? 1024 : radius * 0.65;
+        scene.fog.far = overhead ? 2048 : radius;
 
         // Only terrain casts shadows. Reuse the depth map while the user
         // rotates, pans or zooms, and coalesce bursts of incoming chunks.
-        const position = viewer.camera.position;
-        if (sun.target.position.distanceToSquared(position) > 16) {
-            sun.target.position.copy(position);
-            sun.position.copy(position).add(offset);
-            dirty = true;
-        }
+        const position = overhead ? center : eye;
+        if (sun.target.position.distanceToSquared(position) > 16 ||
+            previousDirection.distanceToSquared(direction) > 0.00001) dirty = true;
         if (dirty && atlas && now >= nextShadow) {
+            previousDirection.copy(direction);
+            sun.target.position.copy(position);
+            sun.position.copy(position).addScaledVector(direction, 82);
             renderer.shadowMap.needsUpdate = true;
             nextShadow = now + 150;
             dirty = false;
         }
     }
 
-    sun.position.copy(offset);
+    sun.position.set(0, 82, 20);
     return {
+        sync: sky.sync,
         sectionChanged,
         update,
         dispose() {

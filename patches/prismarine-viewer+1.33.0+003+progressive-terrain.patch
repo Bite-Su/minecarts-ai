@@ -1,0 +1,138 @@
+diff --git a/node_modules/prismarine-viewer/viewer/lib/worker.js b/node_modules/prismarine-viewer/viewer/lib/worker.js
+index d2d4d72..e962e83 100644
+--- a/node_modules/prismarine-viewer/viewer/lib/worker.js
++++ b/node_modules/prismarine-viewer/viewer/lib/worker.js
+@@ -21,7 +21,17 @@ function sectionKey (x, y, z) {
+   return `${x},${y},${z}`
+ }
+
+-const dirtySections = {}
++const dirtySections = new Map()
++let focus
++let scheduled = false
++
++// Batch column arrivals, but yield regularly so a teleport or a block
++// change can interrupt a long initial terrain build.
++function schedule (delay) {
++  if (scheduled || !blocksStates || !world || !dirtySections.size) return
++  scheduled = true
++  setTimeout(buildSections, delay)
++}
+
+ // sections are indexed from the bottom of the world, which is below y=0 since 1.18
+ function getSection (chunk, y) {
+@@ -35,10 +45,11 @@ function setSectionDirty (pos, value = true) {
+   const chunk = world.getColumn(x, z)
+   const key = sectionKey(x, y, z)
+   if (!value) {
+-    delete dirtySections[key]
++    dirtySections.delete(key)
+     postMessage({ type: 'sectionFinished', key })
+   } else if (chunk && getSection(chunk, y)) {
+-    dirtySections[key] = value
++    dirtySections.set(key, { key, x, y, z })
++    schedule(35)
+   } else {
+     postMessage({ type: 'sectionFinished', key })
+   }
+@@ -49,6 +60,9 @@ self.onmessage = ({ data }) => {
+     world = new World(data.version)
+   } else if (data.type === 'blockStates') {
+     blocksStates = data.json
++    schedule(0)
++  } else if (data.type === 'focus') {
++    focus = data.pos
+   } else if (data.type === 'dirty') {
+     const loc = new Vec3(data.x, data.y, data.z)
+     setSectionDirty(loc, data.value)
+@@ -60,33 +74,42 @@ self.onmessage = ({ data }) => {
+     const loc = new Vec3(data.pos.x, data.pos.y, data.pos.z).floored()
+     world.setBlockStateId(loc, data.stateId)
+   } else if (data.type === 'reset') {
++    dirtySections.clear()
++    focus = null
+     world = null
+     blocksStates = null
+   }
+ }
+
+-setInterval(() => {
++function buildSections () {
++  scheduled = false
+   if (world === null || blocksStates === null) return
+-  const sections = Object.keys(dirtySections)
+-
+-  if (sections.length === 0) return
+-  // console.log(sections.length + ' dirty sections')
++  const sections = Array.from(dirtySections.values())
++  if (focus) {
++    for (const section of sections) {
++      const dx = section.x + 8 - focus.x
++      const dy = section.y + 8 - focus.y
++      const dz = section.z + 8 - focus.z
++      section.priority = dx * dx + dz * dz + 4 * dy * dy
++    }
++    sections.sort((a, b) => a.priority - b.priority)
++  }
+
+-  // const start = performance.now()
+-  for (const key of sections) {
+-    let [x, y, z] = key.split(',')
+-    x = parseInt(x, 10)
+-    y = parseInt(y, 10)
+-    z = parseInt(z, 10)
++  const deadline = performance.now() + 45
++  for (const { key, x, y, z } of sections) {
++    dirtySections.delete(key)
+     const chunk = world.getColumn(x, z)
+-    if (chunk && getSection(chunk, y)) {
+-      delete dirtySections[key]
++    const section = chunk && getSection(chunk, y)
++    if (section?.isEmpty?.()) {
++      // Clear any old mesh when the last block in a section is removed.
++      postMessage({ type: 'geometry', key, geometry: { sx: x + 8, sy: y + 8, sz: z + 8, positions: [] } })
++    } else if (section) {
+       const geometry = getSectionGeometry(x, y, z, world, blocksStates)
+       const transferable = [geometry.positions.buffer, geometry.normals.buffer, geometry.colors.buffer, geometry.uvs.buffer]
+       postMessage({ type: 'geometry', key, geometry }, transferable)
+     }
+     postMessage({ type: 'sectionFinished', key })
++    if (performance.now() >= deadline) break
+   }
+-  // const time = performance.now() - start
+-  // console.log(`Processed ${sections.length} sections in ${time} ms (${time / sections.length} ms/section)`)
+-}, 50)
++  schedule(0)
++}
+diff --git a/node_modules/prismarine-viewer/viewer/lib/worldrenderer.js b/node_modules/prismarine-viewer/viewer/lib/worldrenderer.js
+index b64cce7..17816a7 100644
+--- a/node_modules/prismarine-viewer/viewer/lib/worldrenderer.js
++++ b/node_modules/prismarine-viewer/viewer/lib/worldrenderer.js
+@@ -44,6 +44,7 @@ class WorldRenderer {
+             delete this.sectionMeshs[data.key]
+           }
+
++          if (!data.geometry.positions.length) return
+           const chunkCoords = data.key.split(',')
+           if (!this.loadedChunks[chunkCoords[0] + ',' + chunkCoords[2]]) return
+
+@@ -72,8 +73,11 @@ class WorldRenderer {
+     this.active = false
+     for (const mesh of Object.values(this.sectionMeshs)) {
+       this.scene.remove(mesh)
++      dispose3(mesh)
+     }
+     this.sectionMeshs = {}
++    this.loadedChunks = {}
++    this.sectionsOutstanding.clear()
+     for (const worker of this.workers) {
+       worker.postMessage({ type: 'reset' })
+     }
+@@ -158,6 +162,7 @@ class WorldRenderer {
+   }
+
+   setSectionDirty (pos, value = true) {
++    if (value && !this.loadedChunks[`${Math.floor(pos.x / 16) * 16},${Math.floor(pos.z / 16) * 16}`]) return
+     // Dispatch sections to workers based on position
+     // This guarantees uniformity accross workers and that a given section
+     // is always dispatched to the same worker

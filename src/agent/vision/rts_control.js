@@ -2,12 +2,13 @@ import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { commandExists } from '../commands/index.js';
 import { attackEntity, followEntity, safeToStand } from '../library/skills.js';
-import { VIEW_DISTANCE } from './world_stream.js';
+import { viewDistance } from './world_stream.js';
 
 function inView(bot, pos) {
     const origin = bot.entity.position;
+    const distance = viewDistance(bot);
     return ['x', 'z'].every(axis =>
-        Math.abs(Math.floor(pos[axis] / 16) - Math.floor(origin[axis] / 16)) < VIEW_DISTANCE);
+        Math.abs(Math.floor(pos[axis] / 16) - Math.floor(origin[axis] / 16)) < distance);
 }
 
 function inspect(bot, target) {

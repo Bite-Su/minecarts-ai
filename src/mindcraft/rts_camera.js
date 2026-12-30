@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { createRtsOrders } from './rts_orders.js';
 
 const ELEVATION = THREE.MathUtils.degToRad(55);
-// Keep the camera center inside the columns streamed around the agent.
-const PAN_LIMIT = 40;
+const PAN_LIMIT = 88;
 const PAN_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 
 // The world stream omits the observing bot. At yaw zero its visor faces -Z.
@@ -57,6 +56,7 @@ export function createRtsCamera(viewer, box, sendOrder) {
     const projected = new THREE.Vector3();
     let angle = Math.PI / 4;
     let span = 20;
+    let requestedSpan = span;
     let following = true;
     let width = 1;
     let height = 1;
@@ -158,12 +158,19 @@ export function createRtsCamera(viewer, box, sendOrder) {
         if (!marker.visible || event.ctrlKey || event.metaKey) return;
         event.preventDefault();
         const delta = event.deltaY * (event.deltaMode === 0 ? 1 : 32);
-        span = THREE.MathUtils.clamp(span * Math.exp(delta * 0.0015), 6, 56);
-        resize(width, height);
+        requestedSpan = THREE.MathUtils.clamp(requestedSpan * Math.exp(delta * 0.0015), 6, 72);
     }, { ...options, passive: false });
 
-    function update(seconds) {
+    function update(seconds, radius) {
         if (!marker.visible) return viewer.camera;
+        // Project the tilted viewport onto the ground. Reserve its half
+        // diagonal so rotating a zoomed-out camera never exposes a corner.
+        const diagonal = Math.hypot(width / height, 1 / Math.sin(ELEVATION));
+        const visibleSpan = Math.min(requestedSpan, 2 * radius / diagonal);
+        if (span !== visibleSpan) {
+            span = visibleSpan;
+            resize(width, height);
+        }
         // Use the same interpolated pose as FPV, without inheriting its rotation.
         const feet = marker.position.copy(viewer.camera.position);
         feet.y -= viewer.playerHeight;
@@ -175,8 +182,12 @@ export function createRtsCamera(viewer, box, sendOrder) {
             const step = span * seconds / Math.max(1, Math.hypot(dx, dy));
             pan(dx * step, dy * step);
         }
-        center.x = THREE.MathUtils.clamp(center.x, feet.x - PAN_LIMIT, feet.x + PAN_LIMIT);
-        center.z = THREE.MathUtils.clamp(center.z, feet.z - PAN_LIMIT, feet.z + PAN_LIMIT);
+        const limit = Math.max(0, Math.min(PAN_LIMIT, radius - span * diagonal / 2));
+        const distance = Math.hypot(center.x - feet.x, center.z - feet.z);
+        if (distance > limit) {
+            center.x = feet.x + (center.x - feet.x) * limit / distance;
+            center.z = feet.z + (center.z - feet.z) * limit / distance;
+        }
         camera.position.setFromSphericalCoords(512, Math.PI / 2 - ELEVATION, angle).add(center);
         camera.lookAt(center);
         camera.updateMatrixWorld();
@@ -197,6 +208,7 @@ export function createRtsCamera(viewer, box, sendOrder) {
     }
 
     return {
+        center,
         resize,
         update,
         receive: orders.receive,

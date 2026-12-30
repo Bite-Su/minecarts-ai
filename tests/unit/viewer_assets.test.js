@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { once } from 'node:events';
+import { Worker } from 'node:worker_threads';
 import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { World } from 'prismarine-viewer/viewer/lib/world.js';
@@ -40,6 +42,29 @@ test('stairs still render on an older server with its original atlas', () => {
     const states = require('prismarine-viewer/public/blocksStates/1.20.1.json');
     checkBlocks('1.20.1', states, [minecraftData('1.20.1').blocksByName.oak_stairs]);
 });
+
+test('the meshing worker clears a section when its last block disappears and redraws it on placement',
+    { timeout: 10000 }, async t => {
+        const worker = new Worker(require.resolve('prismarine-viewer/viewer/lib/worker.js'));
+        t.after(() => worker.terminate());
+        const world = new World('1.21.8');
+        const pos = new Vec3(1, -60, 1);
+        const stone = minecraftData('1.21.8').blocksByName.stone.defaultState;
+        worker.postMessage({ type: 'version', version: '1.21.8' });
+        worker.postMessage({ type: 'blockStates', json: { stone: modern.stone } });
+        worker.postMessage({ type: 'focus', pos });
+        worker.postMessage({ type: 'chunk', x: 0, z: 0, chunk: new world.Chunk().toJson() });
+        for (const stateId of [stone, 0, stone]) {
+            const message = once(worker, 'message');
+            worker.postMessage({ type: 'blockUpdate', pos, stateId });
+            worker.postMessage({ type: 'dirty', ...pos });
+            const [result] = await message;
+            assert.equal(result.type, 'geometry');
+            assert.equal(result.geometry.positions.length > 0, stateId === stone);
+            const [finished] = await once(worker, 'message');
+            assert.equal(finished.type, 'sectionFinished');
+        }
+    });
 
 test('HiDPI scaling stays within the pixel budget without downscaling native resolution', () => {
     assert.equal(viewPixelRatio(800, 512, 3), 2);

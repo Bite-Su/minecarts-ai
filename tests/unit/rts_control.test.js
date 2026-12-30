@@ -58,6 +58,9 @@ test('orders reject stale blocks, out-of-view coordinates, reused entity IDs and
     const block = await send('one', 'inspect', target);
     await send('one', 'manual');
     assert.match((await send('one', 'move', { ...block, stateId: 18 })).error, /changed/);
+    assert.equal((await send('one', 'inspect', { ...target, x: 127 })).name, 'gravel');
+    assert.match((await send('one', 'inspect', { ...target, x: 128 })).error, /Outside/);
+    agent.bot.game.serverViewDistance = 4;
     assert.match((await send('one', 'inspect', { ...target, x: 64 })).error, /Outside/);
     agent.bot.entities[7] = { id: 7, type: 'player', username: 'Test', uuid: 'now', position: new Vec3(1, -60, 0) };
     const player = await send('two', 'inspect', { entityId: 7 });
