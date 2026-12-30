@@ -1,16 +1,33 @@
-# Mindcraft · WebGL & RTS view
+# Mindcraft · WebGL & RTS controls
 
-Watch an agent work from above, then switch to its eyes to see what it is looking at. This fork of [Mindcraft](https://github.com/mindcraft-bots/mindcraft) adds two browser cameras to the existing agent card. You can keep chatting with the agent while you watch.
+Give an agent a goal in chat, watch it work from above, then take manual control to guide it through a tricky spot. This fork of [Mindcraft](https://github.com/mindcraft-bots/mindcraft) adds a WebGL first-person camera and an interactive RTS view to the existing agent card. Camera movements and mouse orders run without LLM calls.
 
 **[Install this fork](#install-and-run)** · **[Camera controls](#camera-controls)** · **[中文说明](#中文说明)**
 
-![RTS view of the ViewTest agent on a village path beside a farm and a bridge, with a heading arrow and camera controls](docs/rts-view.png)
+![Manual RTS control with the agent's planned route in cyan and a gold ring on the destination](docs/rts-view.png)
 
 *Captured in Chrome on a local Minecraft Java 1.20.1 test server.*
 
 ## Camera controls
 
-Open MindServer at `http://localhost:8080` (or your configured `mindserver_port`). Once an agent joins the world, use the **eye** button to show its view. Choose **FPV** for first person or **RTS** for the overhead camera. The expand button works in both modes.
+Open MindServer at `http://localhost:8080` (or your configured `mindserver_port`). Once an agent joins the world, click the **eye** on its card. Choose **FPV** for first person or **RTS** for the overhead camera. Both cameras support fullscreen.
+
+### Give orders in RTS (P2.1)
+
+Hover to read a block's name and coordinates. Left-click a block or entity to select it. Click **Auto** to switch to **Manual** and take control. This interrupts the current action and pauses chat responses and autonomous goals. Enabled self-preservation and self-defense can still interrupt an order.
+
+| In Manual | Agent action |
+| --- | --- |
+| Right-click the ground or select **Move here** | Walk to the gold ring. The cyan line shows the pathfinder's remaining route. Click another destination to change course. |
+| Right-click a player or mob, or select **Follow** | Follow that entity using the existing follow skill. |
+| Select a mob and click **Attack** | Use the combat skill against that mob. Players only have **Follow**. |
+| **Esc** with the scene focused, or **Stop** | Cancel the order and keep manual control. |
+
+Ground orders disable digging, bridging and parkour. Choose a solid surface with headroom. An unreachable destination shows an error. Follow and Attack use the agent's usual skill settings.
+
+Only one page can control an agent at a time. Other viewers see **In use** and can watch independently. Click **Manual** to return to **Auto**, switch to FPV, or close the view to stop the order and let an active goal resume. Reissue interrupted one-off tasks in Auto.
+
+### Move the camera
 
 | In RTS view | Action |
 | --- | --- |
@@ -19,19 +36,30 @@ Open MindServer at `http://localhost:8080` (or your configured `mindserver_port`
 | **Mouse wheel** | Zoom in or out |
 | **Space** or **Follow** | Center the camera on the agent and resume following |
 
-Click the scene to return keyboard focus after typing in chat. The ring marks the agent's feet. The arrow beside its name shows its facing direction relative to your camera.
-
-- **First person (P1)** renders the streamed world in WebGL. Each browser can fall back to a first-person JPEG preview if WebGL or the world stream is unavailable.
-- **RTS observation (P2.0)** uses the same live scene. Two viewers can watch one agent from different angles. Camera controls run locally and make zero LLM calls. Use chat or the Commands panel to direct the agent.
-- **View limits** depend on the chunks loaded around the agent. Panning is capped at 40 blocks per horizontal axis. Roofs and terrain can hide the model, so switch to FPV when exploring indoors or underground.
+Click the scene to return keyboard focus after typing. The green ring marks the agent's feet. The arrow beside its name shows its facing direction. Panning is limited to 40 blocks per axis around the agent. Roofs and terrain can block the view. Use FPV indoors or underground. If WebGL or the world stream is unavailable, that browser falls back to a first-person JPEG preview.
 
 ## 中文说明
 
-这个 Fork 在原有 Agent 卡片里加入了 WebGL 第一人称和 RTS 俯视镜头。打开 MindServer，点击眼睛显示画面，右上角的 **FPV / RTS** 可以随时切换视角。两个浏览器可以用不同视角观察同一个 Agent。
+这个 Fork 在原有 Agent 卡片里加入了 WebGL 第一人称和 RTS 俯视操控。打开 MindServer，点击眼睛显示画面，右上角的 **FPV / RTS** 可以切换视角。调整镜头和鼠标下令都直接在游戏中执行，无需调用大模型。
 
-进入 **RTS** 后，镜头默认跟随 Agent 的位置。脚下圆环标记位置，名字旁的箭头表示朝向。按 **WASD** 或用鼠标左键、中键拖动可自由平移，**Q / E** 每次旋转 45°，滚轮缩放，**空格** 或 **Follow** 回到跟随状态。聊天后点击画面即可继续用键盘操作镜头。
+### RTS 鼠标指挥（P2.1）
 
-P2.0 提供观察功能，移动镜头不消耗模型额度。给 Agent 下令请使用聊天框或 Commands 面板。镜头范围取决于 Agent 周围已加载的区块，遇到屋顶或山体遮挡时可切回第一人称。浏览器回退到 JPEG 预览时仅提供第一人称画面。
+进入 **RTS** 后，悬停查看方块名称和坐标，左键选中方块或实体。点击底部的 **Auto** 切换到 **Manual**。接管会中断当前动作，暂停聊天回复和自主目标。已开启的自保和自卫仍可打断手动指令。
+
+| 手动操作 | Agent 的行为 |
+| --- | --- |
+| 右键地面，或选中后点 **Move here** | 步行到金色圆环处，青色线条显示剩余路径。再次右键可中途改道。 |
+| 右键玩家或生物，或选中后点 **Follow** | 持续跟随指定实体。 |
+| 左键选中生物后点 **Attack** | 调用战斗技能。选中玩家时只提供跟随。 |
+| 画面聚焦时按 **Esc**，或点 **Stop** | 停止当前指令，保留手动控制权。 |
+
+地面移动会禁用挖掘、搭桥和跑酷。请选择头顶有空间的实心地面，无法到达时画面会提示原因。跟随和攻击沿用原有技能设置。
+
+同一个 Agent 同时只允许一个页面接管，其他页面会显示 **In use**，仍可独立观察。点击 **Manual** 切回 **Auto**、切回第一人称或关闭视图，都会停止手动指令，允许已有的持续目标恢复。被中断的一次性任务需要重新下达。
+
+### 镜头操作
+
+镜头默认跟随 Agent。绿色圆环标记位置，名字旁的箭头表示朝向。按 **WASD** 或用鼠标左键、中键拖动平移，**Q / E** 每次旋转 45°，滚轮缩放，**空格** 或底部 **Follow** 让镜头重新跟随 Agent。镜头每个水平轴最多平移 40 格，遇到屋顶或山体遮挡时可切回第一人称。浏览器回退到 JPEG 预览时仅提供第一人称画面。
 
 ---
 

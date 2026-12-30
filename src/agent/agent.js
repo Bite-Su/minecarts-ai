@@ -270,11 +270,17 @@ export class Agent {
             }
         }
 
+        // A reply already in flight when a viewer takes control must not issue
+        // a delayed command, even if that viewer has since switched back.
+        const controlEpoch = this.rtsEpoch;
+        const manualOverride = () => this.rtsManual || this.rtsEpoch !== controlEpoch;
+        if (manualOverride()) return false;
+
         // Now translate the message
         message = await handleEnglishTranslation(message);
         console.log('received message from', source, ':', message);
 
-        const checkInterrupt = () => this.self_prompter.shouldInterrupt(self_prompt) || this.shut_up;
+        const checkInterrupt = () => manualOverride() || this.self_prompter.shouldInterrupt(self_prompt) || this.shut_up;
         
         let behavior_log = this.bot.modes.flushBehaviorLog().trim();
         if (behavior_log.length > 0) {
@@ -306,6 +312,7 @@ export class Agent {
                 this.prompting--;
             }
 
+            if (manualOverride()) break;
             console.log(`${this.name} full response to ${source}: ""${res}""`);
 
             if (res.trim().length === 0) {
@@ -366,6 +373,10 @@ export class Agent {
      * @returns {Promise<string | undefined>} what the command reported.
      */
     async runUserCommand(source, command, message = null) {
+        if (this.rtsManual && !command.error && isAction(command.commandName) &&
+            !['!stop', '!stfu', '!endGoal'].includes(command.commandName)) {
+            return 'Switch the RTS controller to Auto before starting another action.';
+        }
         if (command.error) {
             this.routeResponse(source, command.error);
             return command.error;
@@ -376,7 +387,9 @@ export class Agent {
         this.bot.modes.behavior_log += `${source} ran the command ${formatCommand(command)} on you.\n`;
         if (command.commandName === '!newAction') {
             // the model only sees this one of the commands a player gives, since it writes the code from it
+            const controlEpoch = this.rtsEpoch;
             await this.history.add(source, message ?? command.params.prompt);
+            if (this.rtsEpoch !== controlEpoch) return 'Action interrupted by manual control.';
         }
         const result = await executeCommand(this, command);
         if (result)
@@ -511,7 +524,7 @@ export class Agent {
             this.bot.pathfinder.stop(); // clear any lingering pathfinder
             this.bot.modes.unPauseAll();
             setTimeout(() => {
-                if (this.isIdle()) {
+                if (!this.rtsManual && this.isIdle()) {
                     this.actions.resumeAction();
                 }
             }, 1000);
@@ -542,7 +555,7 @@ export class Agent {
 
     async update(delta) {
         await this.bot.modes.update();
-        this.self_prompter.update(delta);
+        if (!this.rtsManual) this.self_prompter.update(delta);
     }
 
     /**
@@ -554,6 +567,7 @@ export class Agent {
     gatherMessage(source, message) {
         const cooldown = settings.listen_cooldown ?? 1000;
         if (!(cooldown > 0) || containsLegacyCommand(message)) return this.handleMessage(source, message);
+        if (this.rtsManual) return;
         this.player_messages.push({ source, message });
         this.player_message_timer ??= setTimeout(async () => {
             this.player_message_timer = null;
@@ -576,7 +590,8 @@ export class Agent {
      * @returns {{status: string, action?: string}}
      */
     getStatus() {
-        if (!this.isIdle()) return { status: 'acting', action: (this.actions.currentActionLabel || 'an action').replace(/^(action|mode):/, '') };
+        if (!this.isIdle()) return { status: 'acting', action: (this.actions.currentActionLabel || 'an action').replace(/^(action|mode|rts):/, '') };
+        if (this.rtsManual) return { status: 'acting', action: 'manual control' };
         if (this.prompting > 0) return { status: 'thinking' };
         if (this.self_prompter.isActive()) return { status: 'acting', action: 'its goal' };
         return { status: 'idle' };
@@ -598,7 +613,7 @@ export class Agent {
      */
     receiveBotMessage(from, message, interrupt) {
         const state = this.getStatus();
-        if (interrupt && this.shut_up) {
+        if (interrupt && (this.shut_up || this.rtsManual)) {
             state.refused = 'quiet';
         } else if (interrupt) {
             const last = this.bot_interrupted_by[from];
@@ -622,7 +637,7 @@ export class Agent {
             // from here on a prompt that starts has these in it
             for (const m of interrupts) if (this.bot_interrupted_by[m.from]) this.bot_interrupted_by[m.from].after = this.prompts_started;
             if (interrupts.length === 0) return;
-            if (this.shut_up) {
+            if (this.shut_up || this.rtsManual) {
                 // told to be quiet while these were being gathered: they wait like any other message
                 this.bot_messages.push(...interrupts);
                 return;

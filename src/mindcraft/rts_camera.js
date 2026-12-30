@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRtsOrders } from './rts_orders.js';
 
 const ELEVATION = THREE.MathUtils.degToRad(55);
 // Keep the camera center inside the columns streamed around the agent.
@@ -42,11 +43,11 @@ function createAgentMarker() {
     return marker;
 }
 
-export function createRtsCamera(viewer, box) {
+export function createRtsCamera(viewer, box, sendOrder) {
     const stage = box.parentElement;
     const canvas = viewer.domElement;
     const label = box.querySelector('.rts-label');
-    const followButton = box.querySelector('.rts-toolbar button');
+    const followButton = box.querySelector('.rts-center');
     const firstPerson = stage.querySelector('[data-camera="fpv"]');
     const overhead = stage.querySelector('[data-camera="rts"]');
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1024);
@@ -63,6 +64,7 @@ export function createRtsCamera(viewer, box) {
     const keys = new Set();
     const events = new AbortController();
     const options = { signal: events.signal };
+    const orders = createRtsOrders(viewer, box, camera, sendOrder, options);
 
     function resize(w, h) {
         width = w;
@@ -102,6 +104,7 @@ export function createRtsCamera(viewer, box) {
     function switchMode(enabled) {
         releaseInput();
         marker.visible = enabled;
+        orders.setEnabled(enabled);
         box.classList.toggle('rts', enabled);
         firstPerson.setAttribute('aria-pressed', String(!enabled));
         overhead.setAttribute('aria-pressed', String(enabled));
@@ -136,14 +139,19 @@ export function createRtsCamera(viewer, box) {
         event.preventDefault();
         focusCamera();
         canvas.setPointerCapture(event.pointerId);
-        drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     }, options);
     canvas.addEventListener('pointermove', event => {
         if (drag?.id !== event.pointerId) return;
+        if (!drag.moved && Math.hypot(drag.x - event.clientX, drag.y - event.clientY) < 4) return;
+        drag.moved = true;
         const scale = span / height;
         pan((drag.x - event.clientX) * scale, (drag.y - event.clientY) * scale);
         drag.x = event.clientX;
         drag.y = event.clientY;
+    }, options);
+    canvas.addEventListener('pointerup', event => {
+        if (drag?.id === event.pointerId && !drag.moved && event.button === 0) orders.click(event, false);
     }, options);
     canvas.addEventListener('lostpointercapture', () => { drag = null; }, options);
     canvas.addEventListener('wheel', event => {
@@ -172,6 +180,7 @@ export function createRtsCamera(viewer, box) {
         camera.position.setFromSphericalCoords(512, Math.PI / 2 - ELEVATION, angle).add(center);
         camera.lookAt(center);
         camera.updateMatrixWorld();
+        orders.update(feet);
 
         projected.copy(feet);
         projected.y += 2.35;
@@ -190,9 +199,11 @@ export function createRtsCamera(viewer, box) {
     return {
         resize,
         update,
+        receive: orders.receive,
         reset() {
             releaseInput();
             setFollow(true);
+            orders.reset();
         },
         close() {
             switchMode(false);

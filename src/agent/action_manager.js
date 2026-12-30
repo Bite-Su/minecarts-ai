@@ -169,6 +169,7 @@ export class ActionManager {
             // clear bot logs and reset interrupt code
             this.agent.clearBotLogs();
 
+            this.timedout = false;
             this.executing = true;
             this.currentActionLabel = actionLabel;
             this.currentActionFn = actionFn;

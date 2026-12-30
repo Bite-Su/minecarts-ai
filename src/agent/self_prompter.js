@@ -57,6 +57,7 @@ export class SelfPrompter {
             const msg = `You are self-prompting with the goal: '${this.prompt}'. Your next response MUST end with a command block. Respond:`;
             
             let used_command = await this.agent.handleMessage('system', msg, -1);
+            if (this.interrupt) break;
             if (!used_command) {
                 no_command_count++;
                 if (no_command_count >= MAX_NO_COMMAND) {

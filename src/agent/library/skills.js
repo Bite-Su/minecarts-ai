@@ -1247,7 +1247,7 @@ function swingCooldown(bot) {
 }
 
 /** True when the bot could stand at a spot: floor under it, nothing solid or harmful in it. */
-function safeToStand(bot, pos) {
+export function safeToStand(bot, pos) {
     const below = bot.blockAt(pos.offset(0, -1, 0)), feet = bot.blockAt(pos), head = bot.blockAt(pos.offset(0, 1, 0));
     if (!below || !feet || !head) return false;
     if (below.boundingBox !== 'block' || /magma|campfire|cactus/.test(below.name)) return false;

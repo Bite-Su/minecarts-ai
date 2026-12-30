@@ -510,7 +510,7 @@ export async function execute(mode, agent, func, timeout=-1) {
     console.log(`Mode ${mode.name} finished executing, code_return: ${code_return.message}`);
 
     let should_reprompt = 
-        interrupted_action && // it interrupted a previous action
+        interrupted_action && !interrupted_action.startsWith('rts:') &&
         !agent.actions.resume_func && // there is no resume function
         !agent.self_prompter.isActive() && // self prompting is not on
         !code_return.interrupted; // this mode action was not interrupted by something else
@@ -608,6 +608,7 @@ class ModeController {
         }
         this.round = (this.round ?? 0) + 1;
         for (let mode of modes_list) {
+            if (_agent.rtsManual && mode.name !== 'self_preservation' && mode.name !== 'self_defense') continue;
             let interruptible = mode.interrupts.some(i => i === 'all') || mode.interrupts.some(i => i === _agent.actions.currentActionLabel);
             if (mode.on && !mode.paused && !mode.active && (_agent.isIdle() || interruptible)) {
                 // a mode that throws is passed over this time: the ones after it still run

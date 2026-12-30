@@ -91,6 +91,19 @@ export function attachViewer(socket, agents, listeners, agentName) {
             agent.socket.emit('watch-world', id);
         }
     });
+    // Only an active WebGL subscriber can address the bot that supplied its
+    // scene. The page never chooses the controller ID, even after a reconnect.
+    socket.on('rts-command', (name, command, reply) => {
+        if (typeof reply !== 'function') return;
+        const sub = watching.get(name);
+        const agent = agents[name];
+        if (!sub || !agent?.in_game || !agent.view_on || agent.socket !== sub.source || !sub.source.connected) {
+            return reply({ error: 'This view is no longer connected.' });
+        }
+        sub.source.timeout(12000).emit('rts-command', sub.id, command, (err, result) => {
+            reply(err ? { error: 'Agent did not respond.' } : result);
+        });
+    });
     socket.on('world-data', (event, data, target) => {
         const name = agentName();
         if (agents[name]?.socket !== socket || !agents[name].view_on) return;

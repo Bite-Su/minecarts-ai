@@ -7,7 +7,7 @@ import { createRtsCamera } from './rts_camera.js';
 // Prismarine's entity models expect THREE to be available globally.
 globalThis.THREE = THREE;
 
-export function createWorldView(box, ready, fail) {
+export function createWorldView(box, ready, fail, sendOrder) {
     const renderer = new THREE.WebGLRenderer();
     const canvas = renderer.domElement;
     let viewer;
@@ -19,7 +19,7 @@ export function createWorldView(box, ready, fail) {
         throw error;
     }
     box.append(canvas);
-    const rts = createRtsCamera(viewer, box);
+    const rts = createRtsCamera(viewer, box, sendOrder);
     const worker = viewer.world.workers[0];
     const fps = document.createElement('span');
     fps.className = 'view-fps';
@@ -83,12 +83,19 @@ export function createWorldView(box, ready, fail) {
                     break;
                 }
                 case 'position': viewer.setFirstPersonCamera(data.pos, data.yaw, data.pitch); break;
-                case 'entity': viewer.updateEntity(data); break;
+                case 'entity': {
+                    viewer.updateEntity(data);
+                    rts.receive(event, data);
+                    break;
+                }
+                case 'route':
+                case 'control': rts.receive(event, data); break;
                 case 'loadChunk': viewer.addColumn(data.x, data.z, data.chunk); break;
                 case 'unloadChunk': viewer.removeColumn(data.x, data.z); break;
                 case 'blockUpdate': {
                     const { x, y, z } = data.pos;
                     viewer.setBlockStateId(new Vec3(x, y, z), data.stateId);
+                    rts.receive(event, data);
                     break;
                 }
                 case 'unavailable': fail(new Error('World stream unavailable')); break;

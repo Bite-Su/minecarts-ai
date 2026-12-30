@@ -1,4 +1,5 @@
 import { attachWorldStream } from './vision/world_stream.js';
+import { attachRtsControl } from './vision/rts_control.js';
 import { io } from 'socket.io-client';
 import { setSettings } from './settings.js';
 import { getFullState } from './library/full_state.js';
@@ -119,6 +120,7 @@ class MindServerProxy {
         });
 
         attachWorldStream(this.socket, () => this.agent?.bot);
+        attachRtsControl(this.socket, () => this.agent);
 
         this.socket.on('get-view-frame', async (callback) => {
             try {

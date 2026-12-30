@@ -257,7 +257,7 @@
             background: rgba(12, 16, 20, 0.78);
             border-radius: 7px;
         }
-        .camera-switch button, .rts-toolbar button {
+        .camera-switch button, .rts-toolbar button, .rts-selection button {
             color: #fff;
             border: 0;
             background: none;
@@ -311,13 +311,45 @@
         }
         .rts-toolbar span:first-child { margin-left: 7px; }
         .rts-toolbar kbd { font: 600 11px system-ui; color: white; margin-right: 4px; }
-        .rts-toolbar button { background: rgba(255, 255, 255, 0.14); }
+        .rts-toolbar button, .rts-selection button { background: rgba(255, 255, 255, 0.14); }
         .rts-toolbar button.following { color: #acffdc; }
-        @container (max-width: 790px) {
-            .view.rts .rts-toolbar { bottom: 34px; }
+        .rts-toolbar .rts-mode[aria-pressed="true"] { color: #151a19; background: #8df5c2; }
+        .rts-toolbar .rts-stop, .rts-selection [data-order="attack"] { color: #ffb9af; background: #71372e; }
+        .rts-tooltip, .rts-selection, .rts-status { display: none; }
+        .view.rts :is(.rts-tooltip, .rts-selection, .rts-status):not([hidden]) {
+            display: flex;
+            align-items: center;
+            position: absolute;
+            padding: 6px 9px;
+            background: rgba(12, 16, 20, 0.9);
+            color: white;
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+            border-radius: 6px;
+            gap: 7px;
+            white-space: nowrap;
         }
-        @container (max-width: 540px) {
+        .rts-tooltip, .rts-status { pointer-events: none; }
+        .rts-tooltip { top: 0; left: 0; }
+        .rts-selection, .rts-status { left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); }
+        .rts-selection { bottom: 52px; }
+        .rts-selection span { overflow: hidden; text-overflow: ellipsis; }
+        .rts-status { top: 10px; }
+        .view.rts .rts-status.error:not([hidden]) { color: #ffc3ad; }
+        @container (max-width: 940px) {
+            .view.rts .rts-toolbar { bottom: 34px; }
+            .rts-selection { bottom: 74px; }
+            .rts-status { top: 46px; }
+        }
+        @container (max-width: 690px) {
             .rts-toolbar span, .view-fps { display: none; }
+            .view.rts .rts-status:not([hidden]) { left: auto; right: 8px; transform: none; max-width: 55%; white-space: normal; }
+            .view.rts .rts-toolbar { gap: 5px; }
+        }
+        @container (max-width: 445px) {
+            .rts-toolbar kbd { display: none; }
+            .rts-selection { bottom: 65px; }
+            .rts-selection button, .rts-toolbar button { padding: 4px 6px; }
         }
         .view img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; pointer-events: none; }
         .hud { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -1110,11 +1142,22 @@
                             <div class="view" data-part="view" hidden>
                                 <img alt="${n}'s view" data-part="viewImg">
                                 <span class="rts-label">${n}</span>
+                                <div class="rts-tooltip" hidden></div>
+                                <div class="rts-status" role="status" hidden></div>
+                                <div class="rts-selection" hidden>
+                                    <span></span>
+                                    <button type="button" data-order="move">Move here</button>
+                                    <button type="button" data-order="follow">Follow</button>
+                                    <button type="button" data-order="attack">Attack</button>
+                                    <button type="button" data-order="clear" aria-label="Clear selection">×</button>
+                                </div>
                                 <div class="rts-toolbar">
                                     <span><kbd>WASD</kbd> Pan</span>
                                     <span><kbd>Q / E</kbd> Rotate</span>
                                     <span><kbd>Wheel</kbd> Zoom</span>
-                                    <button type="button" title="Center on ${n} and follow (Space)"><kbd>Space</kbd> <b>Follow</b></button>
+                                    <button type="button" class="rts-center" title="Center on ${n} and follow (Space)"><kbd>Space</kbd> <b>Follow</b></button>
+                                    <button type="button" class="rts-mode" aria-pressed="false" title="Take manual control and interrupt the current task">Auto</button>
+                                    <button type="button" class="rts-stop" title="Stop the current order (Esc)" hidden>Stop</button>
                                 </div>
                             </div>
                             <div class="hud">
@@ -1805,7 +1848,12 @@
                     clearTimeout(view.timer);
                     view.status = null;
                     applyView(name);
-                }, view.fail);
+                }, view.fail, command => new Promise(resolve => {
+                    if (views[name] !== view || !socket.connected) return resolve({ error: 'View disconnected.' });
+                    socket.timeout(13000).emit('rts-command', name, command, (error, result) => {
+                        resolve(error ? { error: 'Agent did not respond.' } : result);
+                    });
+                }));
                 socket.emit('watch-world', name, 'webgl');
             } catch (error) {
                 view.fail(error);
